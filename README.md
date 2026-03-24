@@ -29,6 +29,7 @@ Add to your load path and require:
 (require 'plant-format)
 (require 'plant-format-org)       ;; org-mode format backend
 (require 'plant-format-markdown)  ;; markdown format backend
+(require 'plant-workspace)
 ```
 
 ## Required Configuration
@@ -49,6 +50,36 @@ Add to your load path and require:
 ;; Default document format: "org" or "markdown" (default: "org")
 (setq plant-format-default "org")
 ```
+
+## Workspaces
+
+Workspaces are the unit of organization in plant. Each workspace is a directory containing one or more spec documents.
+
+### Commands
+
+| Command | Description |
+|---|---|
+| `plant-workspace-create` | Create a new workspace in the content directory |
+| `plant-workspace-list` | List all workspaces, jump to one |
+| `plant-workspace-find-file` | Find a file within the current workspace |
+| `plant-workspace-register` | Move a workspace into a project directory |
+| `plant-workspace-unregister` | Move a workspace back to the content directory |
+| `plant-workspace-spin-out` | Promote a subdirectory into its own workspace |
+
+### Registration
+
+Registration moves a workspace from `plant-workspace-content-dir` into a project. The project must have `plant-workspace-dir` configured in `.dir-locals.el`:
+
+```elisp
+;; In your project's .dir-locals.el
+((nil . ((plant-workspace-dir . "specs/"))))
+```
+
+Plant reads this value to determine where to place the workspace within the project. After registration, plant tracks the new location in its store.
+
+### Agentsmith Compatibility
+
+When an agentsmith workspace sets `plant-workspace-dir` in its `.dir-locals.el`, child repositories (worktrees) inherit the variable via Emacs' dir-locals cascading. No agentsmith-specific code is needed. A child repo can override with its own `.dir-locals.el`.
 
 ## Format Backends
 
