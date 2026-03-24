@@ -12,20 +12,11 @@ Some plans the goal is NOT to immediately start work from them but to send them 
 This repo does not implement the connector layers, those are separate packages.
 
 Although `plant` is standalone, it is part of the `agentsmith` universe, and is designed to be compatible with it (no agentsmith specific code allowed!), where agentsmith workspaces represent common targets for `plant` workspaces to be registered.
-  
-## project management layer
-  - plant integrates with `projectile` to track documents associated with projects
-### files that can be tracked are:
-   - documentation (docs), these are files that live in a repo or subdirectory of a repo that contain documentation of different components.
-   - plans 
-     - these are organized by `plant` in a plant workspace, users may have multiple workspaces that organize plans
-     - these are organized OUTSIDE of the repository, they can later be ASSIGNED to a repository. 
-       - plant keeps track of repo assignment - plans may be assigned to multiple projects
-       - when plans are assigned to a project, `plant` tracks them in an alist (or whatever the best structure is--propose one)
-     - `plant` workspaces 
-     
-     
 
+Plans also include things like iterative feedback cycles from ai / human code loops. ex an agent may write code review to a file, the human responds in the document, feeding it back to an agent. OR the human is reviewing agent code, prepping a doc to share as input for the agent to address.
+
+The goal of plant ultimately is to provide users easy ways to organize files, jump to them, find them, and also some helpful templates and shortcuts for generating them with reused snippets
+  
 ## Human communication & feedback layer
 #### Project methods
 #### Code Review
