@@ -30,6 +30,7 @@ Add to your load path and require:
 (require 'plant-format-org)       ;; org-mode format backend
 (require 'plant-format-markdown)  ;; markdown format backend
 (require 'plant-workspace)
+(require 'plant-note)
 ```
 
 ## Required Configuration
@@ -81,6 +82,52 @@ Plant reads this value to determine where to place the workspace within the proj
 
 When an agentsmith workspace sets `plant-workspace-dir` in its `.dir-locals.el`, child repositories (worktrees) inherit the variable via Emacs' dir-locals cascading. No agentsmith-specific code is needed. A child repo can override with its own `.dir-locals.el`.
 
+## Notes (Structured Annotations)
+
+The note system provides structured annotations with typed keywords and code references. It is independent of the workspace system but uses workspace context when available.
+
+### Commands
+
+| Command | Description |
+|---|---|
+| `plant-note-insert` | Insert a note with a keyword into the current target |
+| `plant-note-crossref` | Insert a crossref (path + line range) from selected region |
+| `plant-note-crossref-source` | Insert a crossref with inline source from selected region |
+| `plant-note-target-set-dwim` | Set note target file (project if available, else buffer) |
+| `plant-note-target-set-for-project` | Set note target file for the current project |
+| `plant-note-target-set-for-buffer` | Set note target file for the current buffer |
+| `plant-note-target-new-dwim` | Create a new note target file and set it as active |
+
+### Workflow
+
+1. Set a target: `M-x plant-note-target-set-dwim` (pick an existing file) or `M-x plant-note-target-new-dwim` (create one)
+2. Navigate to code you want to reference
+3. Select a region and run `M-x plant-note-crossref` or `M-x plant-note-crossref-source`
+4. Add typed feedback with `M-x plant-note-insert` (prompts for keyword like QUESTION, BLOCKING, etc.)
+
+### Target Resolution
+
+1. Buffer-local target (set via `plant-note-target-set-for-buffer`)
+2. Project-local target (set via `plant-note-target-set-for-project`)
+
+### Keywords
+
+Built-in keywords: `QUESTION`, `BLOCKING`, `RESPONSE`, `TODO`.
+
+Register custom keywords:
+
+```elisp
+(plant-note-keyword-register
+ :name "approved"
+ :keyword "APPROVED")
+
+;; Subsection keywords nest under the previous entry
+(plant-note-keyword-register
+ :name "response"
+ :keyword "RESPONSE"
+ :subsection t)
+```
+
 ## Format Backends
 
 Plant uses swappable format backends for document creation and annotation rendering. Two backends ship by default: `org` and `markdown`.
@@ -123,4 +170,6 @@ To override a single handler of an existing backend:
 emacs -batch -L . -L test/ -l ert -l plant-store-test -f ert-run-tests-batch-and-exit
 emacs -batch -L . -L test/ -l ert -l plant-format-test -f ert-run-tests-batch-and-exit
 emacs -batch -L . -L test/ -l ert -l plant-workspace-test -f ert-run-tests-batch-and-exit
+emacs -batch -L . -L test/ -l ert -l plant-note-test -f ert-run-tests-batch-and-exit
+emacs -batch -L . -L test/ -l ert -l plant-test -f ert-run-tests-batch-and-exit
 ```

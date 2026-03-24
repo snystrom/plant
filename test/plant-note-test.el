@@ -10,6 +10,7 @@
 (require 'plant-note)
 (require 'plant-format-org)
 (require 'plant-format-markdown)
+(require 'plant-store)
 
 ;;;; Test helpers
 
@@ -71,25 +72,98 @@
     (with-temp-buffer
       (should-error (plant-note--resolve-target) :type 'user-error))))
 
-;;;; Note insertion tests (org)
+;;;; Target set tests
+
+(ert-deftest plant-note-test-target-set-for-buffer ()
+  "Setting buffer target should store expanded path."
+  (with-temp-buffer
+    (plant-note-target-set-for-buffer "/tmp/test-target.org")
+    (should (equal (expand-file-name "/tmp/test-target.org")
+                   plant-note--buffer-target))))
+
+(ert-deftest plant-note-test-target-set-for-project-no-projectile ()
+  "Setting project target without projectile should error."
+  (plant-note-test-with-env
+    (cl-letf (((symbol-function 'projectile-project-root) (lambda () nil)))
+      (should-error
+       (plant-note-target-set-for-project "/tmp/target.org")
+       :type 'user-error))))
+
+(ert-deftest plant-note-test-target-set-dwim-without-project ()
+  "Dwim should fall back to buffer-local target when no project."
+  (plant-note-test-with-env
+    (with-temp-buffer
+      (cl-letf (((symbol-function 'projectile-project-root) (lambda () nil)))
+        (plant-note-target-set-dwim "/tmp/dwim-target.org")
+        (should (equal (expand-file-name "/tmp/dwim-target.org")
+                       plant-note--buffer-target))))))
+
+;;;; Target new tests
+
+(ert-deftest plant-note-test-target-new-creates-file ()
+  "plant-note-target-new should create a file and return its path."
+  (let ((test-dir (make-temp-file "plant-note-target-new-" t)))
+    (unwind-protect
+        (let ((plant-format-default "org")
+              (plant-format nil))
+          (let ((file (plant-note-target-new "my-spec" test-dir)))
+            (should (file-exists-p file))
+            (should (string-suffix-p ".org" file))))
+      (delete-directory test-dir t))))
+
+(ert-deftest plant-note-test-target-new-dwim-without-project ()
+  "Dwim new should fall back to buffer target when no project."
+  (let ((test-dir (make-temp-file "plant-note-target-dwim-" t)))
+    (unwind-protect
+        (let ((plant-format-default "org")
+              (plant-format nil)
+              (plant-note--buffer-target nil)
+              (plant-note--project-targets nil)
+              (default-directory test-dir))
+          (with-temp-buffer
+            (cl-letf (((symbol-function 'projectile-project-root) (lambda () nil)))
+              (plant-note-target-new-dwim "fallback-spec")
+              (should plant-note--buffer-target)
+              (should (file-exists-p plant-note--buffer-target)))))
+      (delete-directory test-dir t))))
+
+;;;; Note insertion tests via plant-note-insert
+
+(ert-deftest plant-note-test-insert-via-note-layer ()
+  "plant-note-insert should resolve target, look up keyword, and insert."
+  (plant-note-test-with-env
+    (let ((target-file (make-temp-file "plant-note-insert-" nil ".org")))
+      (unwind-protect
+          (with-temp-buffer
+            (setq plant-note--buffer-target target-file)
+            (plant-note-insert "question" "Why is this needed?")
+            (let ((target-buf (find-buffer-visiting target-file)))
+              (should target-buf)
+              (with-current-buffer target-buf
+                (should (string-match-p "\\*\\* QUESTION Why is this needed?"
+                                        (buffer-string))))
+              (kill-buffer target-buf)))
+        (delete-file target-file)))))
+
+(ert-deftest plant-note-test-insert-unknown-keyword-errors ()
+  "plant-note-insert with an unknown keyword should error."
+  (plant-note-test-with-env
+    (with-temp-buffer
+      (setq plant-note--buffer-target "/tmp/dummy.org")
+      (should-error (plant-note-insert "nonexistent") :type 'user-error))))
+
+;;;; Note insertion tests (format layer, org)
 
 (ert-deftest plant-note-test-insert-org-question ()
   "Inserting a QUESTION note should produce correct org output."
   (plant-note-test-with-env
     (with-temp-buffer
-      (let ((target (current-buffer))
-            (target-file (make-temp-file "plant-note-target-" nil ".org")))
-        (unwind-protect
-            (progn
-              (setq plant-note--buffer-target target-file)
-              ;; Write to the temp buffer directly for testing
-              (plant-format-note-insert
-               '(:keyword (:name "question" :keyword "QUESTION")
-                 :body "Why is this needed?")
-               target 'org)
-              (let ((content (buffer-string)))
-                (should (string-match-p "\\*\\* QUESTION Why is this needed?" content))))
-          (delete-file target-file))))))
+      (plant-format-note-insert
+       '(:keyword (:name "question" :keyword "QUESTION")
+         :body "Why is this needed?")
+       (current-buffer) 'org)
+      (should (string-match-p "\\*\\* QUESTION Why is this needed?"
+                              (buffer-string))))))
 
 (ert-deftest plant-note-test-insert-org-response-subsection ()
   "Inserting a RESPONSE note should produce a deeper heading."
@@ -159,6 +233,21 @@
               'markdown)))
     (should (string-match-p "```py" ref))
     (should (string-match-p "def foo" ref))))
+
+;;;; Insert-into-target helper tests
+
+(ert-deftest plant-note-test-insert-into-target ()
+  "Insert-into-target should append with proper newlines."
+  (with-temp-buffer
+    (plant-note--insert-into-target (current-buffer) "first line\n")
+    (plant-note--insert-into-target (current-buffer) "second line\n")
+    (should (equal "first line\nsecond line\n" (buffer-string)))))
+
+(ert-deftest plant-note-test-insert-into-target-adds-trailing-newline ()
+  "Insert-into-target should add trailing newline if missing."
+  (with-temp-buffer
+    (plant-note--insert-into-target (current-buffer) "no newline")
+    (should (equal "no newline\n" (buffer-string)))))
 
 (provide 'plant-note-test)
 ;;; plant-note-test.el ends here

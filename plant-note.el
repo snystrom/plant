@@ -11,6 +11,13 @@
 ;; Notes are typed entries (with keywords like QUESTION, BLOCKING, etc.)
 ;; that can reference code via crossrefs.  Notes are inserted into a
 ;; "target" buffer/file that the user designates.
+;;
+;; Target-setting functions come in strict and dwim variants:
+;;   - `plant-note-target-set-for-project' / `plant-note-target-set-for-buffer'
+;;     are strict primitives that error on bad input.
+;;   - `plant-note-target-set-dwim' / `plant-note-target-new-dwim' are
+;;     interactive commands that fall back gracefully (project → buffer).
+;; Keybindings should wire to the dwim variants.
 
 ;;; Code:
 
@@ -72,7 +79,6 @@ Example:
 Resolution order:
   1. Buffer-local target (`plant-note--buffer-target')
   2. Project-local target (`plant-note--project-targets')
-  3. If a plant workspace is active: prompt to create a new target
 Returns the file path or signals an error if no target can be resolved."
   (or plant-note--buffer-target
       (when-let* ((root (and (fboundp 'projectile-project-root)
@@ -80,21 +86,26 @@ Returns the file path or signals an error if no target can be resolved."
                   (target (cdr (assoc root plant-note--project-targets #'equal))))
         target)
       (user-error
-       "No note target set.  Use `plant-note-target-set-for-project' or `plant-note-target-set-for-buffer'")))
+       "No note target set.  Use `plant-note-target-set-dwim' or `plant-note-target-new-dwim'")))
 
 (defun plant-note--ensure-target-buffer (target-file)
   "Return a buffer visiting TARGET-FILE, opening it if needed."
   (or (find-buffer-visiting target-file)
       (find-file-noselect target-file)))
 
+(defun plant-note--project-root ()
+  "Return the projectile project root, or nil if unavailable."
+  (and (fboundp 'projectile-project-root)
+       (projectile-project-root)))
+
 ;;;###autoload
 (defun plant-note-target-set-for-project (file)
   "Set FILE as the note target for the current project.
+Requires projectile; signals an error if not in a project.
 When called interactively, prompts for a file."
   (interactive
    (list (read-file-name "Note target file for project: ")))
-  (let ((root (or (and (fboundp 'projectile-project-root)
-                       (projectile-project-root))
+  (let ((root (or (plant-note--project-root)
                   (user-error "Not in a projectile project"))))
     (setf (alist-get root plant-note--project-targets nil nil #'equal)
           (expand-file-name file))
@@ -110,21 +121,42 @@ When called interactively, prompts for a file."
   (message "Buffer note target: %s" file))
 
 ;;;###autoload
-(defun plant-note-target-new (name)
-  "Create a new note target file named NAME using the format backend.
-Sets it as the project target.  The file is created in the current
-workspace directory if available, otherwise in the project root."
+(defun plant-note-target-set-dwim (file)
+  "Set FILE as the note target, choosing the best scope automatically.
+If in a projectile project, sets the project-level target.
+Otherwise, sets the buffer-local target and logs the fallback.
+When called interactively, prompts for a file."
+  (interactive
+   (list (read-file-name "Note target file: ")))
+  (if (plant-note--project-root)
+      (plant-note-target-set-for-project file)
+    (plant-note-target-set-for-buffer file)
+    (message "plant-note: no project detected, set as buffer-local target: %s" file)))
+
+;;;###autoload
+(defun plant-note-target-new (name dir)
+  "Create a new note target file named NAME in DIR using the format backend.
+Returns the file path.  Does not set it as a target — callers are
+responsible for that (see `plant-note-target-new-dwim')."
+  (plant-format-create-file name dir))
+
+;;;###autoload
+(defun plant-note-target-new-dwim (name)
+  "Create a new note target file named NAME and set it as the active target.
+The file is created in the current workspace directory if available,
+otherwise in the project root, otherwise in `default-directory'.
+Sets as project target if in a project, buffer target otherwise."
   (interactive "sNew note target name: ")
-  (let* ((dir (or (when-let ((ws-dir (bound-and-true-p plant-workspace-dir)))
-                    (let ((root (and (fboundp 'projectile-project-root)
-                                     (projectile-project-root))))
-                      (when root (expand-file-name ws-dir root))))
-                  (and (fboundp 'projectile-project-root)
-                       (projectile-project-root))
+  (let* ((root (plant-note--project-root))
+         (dir (or (when-let ((ws-dir (bound-and-true-p plant-workspace-dir)))
+                    (when root (expand-file-name ws-dir root)))
+                  root
                   default-directory))
-         (file (plant-format-create-file name dir)))
-    (plant-note-target-set-for-project file)
-    (message "Created and set note target: %s" file)))
+         (file (plant-note-target-new name dir)))
+    (if root
+        (plant-note-target-set-for-project file)
+      (plant-note-target-set-for-buffer file)
+      (message "plant-note: no project detected, set as buffer-local target: %s" file))))
 
 ;;;; Note insertion commands
 
@@ -151,31 +183,55 @@ When called interactively, prompts for keyword and body."
     (message "Inserted %s note into %s"
              (plist-get kw :keyword) (buffer-name target-buf))))
 
+;;;; Crossref commands
+
+(defun plant-note--crossref-context ()
+  "Gather crossref context from the current buffer state.
+Requires an active region and a file-visiting buffer in a projectile project.
+Returns a plist with :rel-path, :start-line, :end-line, :target-buf.
+Signals `user-error' if preconditions are not met."
+  (unless (use-region-p)
+    (user-error "No region selected — select code to crossref"))
+  (let* ((file (or (buffer-file-name)
+                   (user-error "Buffer is not visiting a file")))
+         (root (or (plant-note--project-root)
+                   (user-error "Not in a projectile project")))
+         (rel-path (file-relative-name file root))
+         (start-line (line-number-at-pos (region-beginning)))
+         (end-line (let ((end (region-end)))
+                     (if (and (> end (region-beginning))
+                              (= (save-excursion (goto-char end) (current-column)) 0))
+                         (line-number-at-pos (1- end))
+                       (line-number-at-pos end))))
+         (target-file (plant-note--resolve-target))
+         (target-buf (plant-note--ensure-target-buffer target-file)))
+    (list :rel-path rel-path
+          :start-line start-line
+          :end-line end-line
+          :target-buf target-buf)))
+
+(defun plant-note--insert-into-target (target-buf text)
+  "Insert TEXT at the end of TARGET-BUF with proper newline handling."
+  (with-current-buffer target-buf
+    (goto-char (point-max))
+    (unless (bolp) (insert "\n"))
+    (insert text)
+    (unless (string-suffix-p "\n" text)
+      (insert "\n"))))
+
 ;;;###autoload
 (defun plant-note-crossref ()
   "Insert a crossref to the selected code region into the current note target.
 Requires an active region.  The crossref uses the file path relative
 to the project root and the line number range of the selection."
   (interactive)
-  (unless (use-region-p)
-    (user-error "No region selected — select code to crossref"))
-  (let* ((file (or (buffer-file-name)
-                   (user-error "Buffer is not visiting a file")))
-         (root (or (and (fboundp 'projectile-project-root)
-                        (projectile-project-root))
-                   (user-error "Not in a projectile project")))
-         (rel-path (file-relative-name file root))
-         (start-line (line-number-at-pos (region-beginning)))
-         (end-line (line-number-at-pos (region-end)))
-         (target-file (plant-note--resolve-target))
-         (target-buf (plant-note--ensure-target-buffer target-file))
-         (ref-str (plant-format-crossref rel-path start-line end-line)))
-    (with-current-buffer target-buf
-      (goto-char (point-max))
-      (unless (bolp) (insert "\n"))
-      (insert ref-str)
-      (unless (string-suffix-p "\n" ref-str)
-        (insert "\n")))
+  (let* ((ctx (plant-note--crossref-context))
+         (ref-str (plant-format-crossref
+                   (plist-get ctx :rel-path)
+                   (plist-get ctx :start-line)
+                   (plist-get ctx :end-line)))
+         (target-buf (plist-get ctx :target-buf)))
+    (plant-note--insert-into-target target-buf ref-str)
     (message "Crossref inserted into %s" (buffer-name target-buf))))
 
 ;;;###autoload
@@ -184,26 +240,15 @@ to the project root and the line number range of the selection."
 Like `plant-note-crossref' but also includes an inline copy of the
 selected source code."
   (interactive)
-  (unless (use-region-p)
-    (user-error "No region selected — select code to crossref"))
-  (let* ((file (or (buffer-file-name)
-                   (user-error "Buffer is not visiting a file")))
-         (root (or (and (fboundp 'projectile-project-root)
-                        (projectile-project-root))
-                   (user-error "Not in a projectile project")))
-         (rel-path (file-relative-name file root))
-         (start-line (line-number-at-pos (region-beginning)))
-         (end-line (line-number-at-pos (region-end)))
+  (let* ((ctx (plant-note--crossref-context))
          (source-text (buffer-substring-no-properties (region-beginning) (region-end)))
-         (target-file (plant-note--resolve-target))
-         (target-buf (plant-note--ensure-target-buffer target-file))
-         (ref-str (plant-format-crossref-source rel-path start-line end-line source-text)))
-    (with-current-buffer target-buf
-      (goto-char (point-max))
-      (unless (bolp) (insert "\n"))
-      (insert ref-str)
-      (unless (string-suffix-p "\n" ref-str)
-        (insert "\n")))
+         (ref-str (plant-format-crossref-source
+                   (plist-get ctx :rel-path)
+                   (plist-get ctx :start-line)
+                   (plist-get ctx :end-line)
+                   source-text))
+         (target-buf (plist-get ctx :target-buf)))
+    (plant-note--insert-into-target target-buf ref-str)
     (message "Crossref with source inserted into %s" (buffer-name target-buf))))
 
 (provide 'plant-note)

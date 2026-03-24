@@ -221,8 +221,8 @@ A minor mode that activates in buffers visiting files inside a plant workspace.
 
 **Provides:**
 - Modeline indicator (e.g., `Plant:feature-auth`)
-- Keymap prefix for plant commands (`plant-note-*`, `plant-workspace-*`)
-- Buffer-local state for note targets and workspace association
+- Keymap for user-configured plant command bindings (empty by default — see docstring for example)
+- Auto-activation via `hack-local-variables-hook` when `plant-workspace-dir` is set
 
 **Does not provide:**
 - Its own file browser — delegates to projectile

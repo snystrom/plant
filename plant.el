@@ -115,5 +115,53 @@ Users can register additional keywords via `plant-note-keyword-register'."
      "plant-workspace-content-dir is not configured.  Set it in your Emacs config, e.g.:
   (setq plant-workspace-content-dir \"~/plant/\")")))
 
+;;;; Minor mode
+;;
+;; Loading plant.el installs `plant-mode--maybe-activate' on
+;; `hack-local-variables-hook' so plant-mode auto-activates in buffers
+;; where `plant-workspace-dir' is set via dir-locals.
+
+(defvar plant-mode-map (make-sparse-keymap)
+  "Keymap for `plant-mode'.  Empty by default — users define their own bindings.
+
+Example configuration:
+  (define-key plant-mode-map (kbd \"C-c p n\") #\\='plant-note-insert)
+  (define-key plant-mode-map (kbd \"C-c p c\") #\\='plant-note-crossref)
+  (define-key plant-mode-map (kbd \"C-c p C\") #\\='plant-note-crossref-source)
+  (define-key plant-mode-map (kbd \"C-c p t\") #\\='plant-note-target-set-dwim)
+  (define-key plant-mode-map (kbd \"C-c p f\") #\\='plant-workspace-find-file)
+  (define-key plant-mode-map (kbd \"C-c p l\") #\\='plant-workspace-list)")
+
+(defun plant-mode--lighter ()
+  "Compute the modeline lighter for `plant-mode'.
+Returns a string like \" Plant:workspace-name\" or \" Plant\" if
+the workspace name cannot be determined."
+  (let* ((ws-dir (bound-and-true-p plant-workspace-dir))
+         (name (when ws-dir
+                 (file-name-nondirectory (directory-file-name ws-dir)))))
+    (if (and name (not (string-empty-p name)))
+        (format " Plant:%s" name)
+      " Plant")))
+
+;;;###autoload
+(define-minor-mode plant-mode
+  "Minor mode for buffers in a plant workspace.
+Provides a keymap (empty by default, user-configured) and a
+modeline indicator showing the active workspace name.
+
+This mode auto-activates in buffers where `plant-workspace-dir'
+is set via dir-locals."
+  :lighter (:eval (plant-mode--lighter))
+  :keymap plant-mode-map)
+
+(defun plant-mode--maybe-activate ()
+  "Activate `plant-mode' if `plant-workspace-dir' is set in this buffer."
+  (when (and (bound-and-true-p plant-workspace-dir)
+             (not plant-mode))
+    (plant-mode 1)))
+
+;; Auto-activate after dir-local variables are applied
+(add-hook 'hack-local-variables-hook #'plant-mode--maybe-activate)
+
 (provide 'plant)
 ;;; plant.el ends here
