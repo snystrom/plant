@@ -26,6 +26,9 @@ Add to your load path and require:
 ```elisp
 (require 'plant)
 (require 'plant-store)
+(require 'plant-format)
+(require 'plant-format-org)       ;; org-mode format backend
+(require 'plant-format-markdown)  ;; markdown format backend
 ```
 
 ## Required Configuration
@@ -42,10 +45,51 @@ Add to your load path and require:
 ```elisp
 ;; Where plant stores its internal metadata (default: <user-emacs-directory>/plant/)
 (setq plant-store-directory (expand-file-name "plant" user-emacs-directory))
+
+;; Default document format: "org" or "markdown" (default: "org")
+(setq plant-format-default "org")
+```
+
+## Format Backends
+
+Plant uses swappable format backends for document creation and annotation rendering. Two backends ship by default: `org` and `markdown`.
+
+### Per-project format override
+
+Set `plant-format` in your project's `.dir-locals.el` to override the global default:
+
+```elisp
+;; .dir-locals.el
+((nil . ((plant-format . "markdown"))))
+```
+
+Resolution order: dir-locals `plant-format` > `plant-format-default`.
+
+### Writing a custom format backend
+
+Register a backend with `plant-format-register`. All five handler keys are required:
+
+```elisp
+(require 'plant-format)
+
+(plant-format-register 'rst
+  :create-file     #'my-rst-create-file     ;; (fn name dir) → file-path
+  :note-insert     #'my-rst-note-insert     ;; (fn note target-buffer)
+  :crossref        #'my-rst-crossref        ;; (fn file-path start-line end-line) → string
+  :crossref-source #'my-rst-crossref-source ;; (fn file-path start-line end-line source-text) → string
+  :keyword-format  #'my-rst-keyword-format) ;; (fn keyword-plist) → string
+```
+
+To override a single handler of an existing backend:
+
+```elisp
+(plant-format-override 'org :crossref #'my-custom-org-crossref)
 ```
 
 ## Running Tests
 
 ```bash
 emacs -batch -L . -L test/ -l ert -l plant-store-test -f ert-run-tests-batch-and-exit
+emacs -batch -L . -L test/ -l ert -l plant-format-test -f ert-run-tests-batch-and-exit
+emacs -batch -L . -L test/ -l ert -l plant-workspace-test -f ert-run-tests-batch-and-exit
 ```
