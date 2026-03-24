@@ -1,61 +1,51 @@
-an emacs major mode for generating spec documents for coding agents
+# plant
 
-the goal of `plant` is to be a central location for humans and ai agents to collaborate on spec documents (or for humans to just draft and store them). Specs are informed by multiple external sources (like jira/linear tickets, notion documents), they live in a `plant` workspace while the user drafts it (specs can be one or more documents), and they can be SENT to sinks. There are two ways of working:
- - a user is drafting plans that are not associated with code projects, these may live in their own `plant` workspace
- - a repo manages its own specs in some kind of structured documents directory, the user is drafting directly in those
- - a user has drafted plans in a plant workspace and wants to start work on them: `plant` allows moving the workspace directly into a projectile project so the documents are available to ai agents launched in the project
-   - in this way, plans can be registered with projects (`plant` tracks which projects are registered so users can see where things are checked out)
+An Emacs framework for authoring, organizing, and sharing spec documents for coding agents.
 
-Some plans the goal is NOT to immediately start work from them but to send them elsewhere, jira tickets, notion docs, etc. `plant` allows users to associate outputs with plans. 
- - in this way, humans can share information from `plant` with external services that others collaborate on. because we have connectors to those services, they can then be used as inputs to further refine local plans & send them off.
- 
-This repo does not implement the connector layers, those are separate packages.
+The goal of `plant` is to be a central location for humans and AI agents to collaborate on spec documents (or for humans to just draft and store them). Specs are informed by multiple external sources (like Jira/Linear tickets, Notion documents), they live in a `plant` workspace while the user drafts them, and they can be sent to sinks via connectors.
 
-Although `plant` is standalone, it is part of the `agentsmith` universe, and is designed to be compatible with it (no agentsmith specific code allowed!), where agentsmith workspaces represent common targets for `plant` workspaces to be registered.
+There are several ways of working:
+- A user drafts plans that are not associated with code projects — these live in their own `plant` workspace
+- A repo manages its own specs in a structured documents directory — the user drafts directly in those
+- A user drafts plans in a plant workspace and wants to start work: `plant` allows registering (moving) the workspace into a projectile project so the documents are available to AI agents launched in the project
 
-Plans also include things like iterative feedback cycles from ai / human code loops. ex an agent may write code review to a file, the human responds in the document, feeding it back to an agent. OR the human is reviewing agent code, prepping a doc to share as input for the agent to address.
+Some plans are not meant for immediate work but to send elsewhere (Jira tickets, Notion docs, etc.). `plant` allows users to associate outputs with plans via connectors. This repo does not implement the connector layers — those are separate packages.
 
-The goal of plant ultimately is to provide users easy ways to organize files, jump to them, find them, and also some helpful templates and shortcuts for generating them with reused snippets
-  
-## Human communication & feedback layer
-#### Project methods
-#### Code Review
- - ability to activate a buffer or document as the default location for review comments to go for the project
-    - `plant-review-feedback-file-select` - opens file picker, choose dest
-    - `plant-review-feedback-file-new` - opens file creation, choose dest 
-    - `plant-review-feedback-buffer-set-for-project` - set buffer as the destination for the project
-    - `plant-review-feedback-buffer-set-for-buffer` - set buffer as the destination for the buffer
- - ability to select a block of code & reference it in the code review file (by file path relative to the repo root, not global file path), line number references. 
-   - two helpers: 
-    - one to send just the path + line number range
-    - one to send the path + line number range + a source block copy of it so the reviewer can edit it to provide nuanced feedback
+Although `plant` is standalone, it is part of the `agentsmith` universe and is designed to be compatible with it (no agentsmith-specific code allowed).
 
+Plans also include iterative feedback cycles from AI/human code loops: an agent may write code review to a file, the human responds in the document, feeding it back to an agent. Or the human is reviewing agent code, prepping a doc to share as input.
 
-# Architecture
-`plant` architcture is modular with swappable backends. it is designed for extensibility. Typically, users set up a default backend for each subsystem and roll with it. But backends are configurable at the workspace, project, buffer level where appropriate.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for full design documentation.
 
-### Workspaces
+## Installation
 
-### Connectors
-`plant` connectors are implemented as separate emacs packages, they are out of scope for this repo.
+Requires Emacs 28.1+ and [projectile](https://github.com/bbatsov/projectile).
 
-`plant` itself DOES implement a metadata tracking method that allows users to track the items that are inputs and outputs via connectors. something like:
+Add to your load path and require:
 
-``` 
-(:connector connector-name
- :source-name "jira"
- :id "ticket-123"
- :title "implement feature x"
- :source-details (:url "example.com/ticket-123" :status "todo")
- :cached-location 'path-to-file'
-)
+```elisp
+(require 'plant)
+(require 'plant-store)
 ```
-where `source-details` is kind of backend dependent, but a consistent set of top level details across backends allows plant to display the info in a list. The connector is responsible for fetching the content and caching it in the plant workspace so the user can referr to the content from emacs. each connector implements a refresh method to refetch the content, `plant` calls the generic refresh method that gets dispatched to the backend, etc.
 
-### Code review
-- Templates for each auto-insert comment type, etc.
-- backend impl is a collection of these templates
-  - users may override individual templates in default backends, or write their own
-- org mode backend default
-- also ships with markdown backend
+## Required Configuration
 
+`plant` does not create directories without explicit user configuration. You **must** set the following before using plant:
+
+```elisp
+;; Where your plant workspaces live (required — no default)
+(setq plant-workspace-content-dir "~/plant/")
+```
+
+### Optional Configuration
+
+```elisp
+;; Where plant stores its internal metadata (default: <user-emacs-directory>/plant/)
+(setq plant-store-directory (expand-file-name "plant" user-emacs-directory))
+```
+
+## Running Tests
+
+```bash
+emacs -batch -L . -L test/ -l ert -l plant-store-test -f ert-run-tests-batch-and-exit
+```

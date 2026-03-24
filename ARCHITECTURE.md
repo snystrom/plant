@@ -71,7 +71,7 @@ Manages the lifecycle of workspaces.
 - `plant-workspace-spin-out` — promote a subdirectory of a workspace into its own workspace
 
 **Key variables:**
-- `plant-workspace-content-dir` — root directory for unregistered workspaces (default: `~/plant/`)
+- `plant-workspace-content-dir` — root directory for unregistered workspaces (default: `nil`, user must set)
 - `plant-workspace-dir` — buffer-local/dir-local, points to the active workspace relative to the project
 
 **Registration flow:**
@@ -259,7 +259,7 @@ No subsystem depends on external packages beyond Emacs built-ins and projectile.
 
 | Variable | Scope | Default | Purpose |
 |---|---|---|---|
-| `plant-workspace-content-dir` | Global | `"~/plant/"` | Root for unregistered workspaces |
+| `plant-workspace-content-dir` | Global | `nil` (user must set) | Root for unregistered workspaces |
 | `plant-workspace-dir` | Dir-local / buffer-local | `nil` | Active workspace path (relative to project) |
 | `plant-format-default` | Global | `"org"` | Default document format |
 | `plant-format` | Dir-local / buffer-local | `nil` | Format override |
