@@ -216,9 +216,12 @@ Signals `user-error' if preconditions are not met."
           :target-buf target-buf)))
 
 (defun plant-note--insert-into-target (target-buf text)
-  "Insert TEXT at the end of TARGET-BUF with proper newline handling."
+  "Insert TEXT into TARGET-BUF.
+If TARGET-BUF is displayed in a window, inserts at the cursor position.
+Otherwise, appends at the end of the buffer."
   (with-current-buffer target-buf
-    (goto-char (point-max))
+    (unless (get-buffer-window target-buf)
+      (goto-char (point-max)))
     (unless (bolp) (insert "\n"))
     (insert text)
     (unless (string-suffix-p "\n" text)

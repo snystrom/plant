@@ -137,10 +137,6 @@ When removing a workspace from plant tracking, there are two options:
 
 In the dashboard (`?` → `u`), a sub-menu offers both options.
 
-### Agentsmith Compatibility
-
-When an agentsmith workspace has a `.plant.el` at its root, child repositories (worktrees) discover the workspace via `locate-dominating-file` walking up the directory tree. No agentsmith-specific code is needed.
-
 ## Notes (Structured Annotations)
 
 The note system provides structured annotations with typed keywords and code references. It is independent of the workspace system but uses workspace context when available.
