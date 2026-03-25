@@ -17,6 +17,7 @@
 (require 'plant)
 (require 'plant-store)
 (require 'plant-workspace)
+
 (declare-function plant-dispatch "plant-transient" ())
 
 ;;;; Customization
@@ -279,6 +280,21 @@ Excludes hidden files and directories (starting with dot)."
 \\{plant-buffer-mode-map}"
   :group 'plant-buffer
   (setq-local revert-buffer-function #'plant-buffer-refresh))
+
+;;;; Evil integration
+
+(with-eval-after-load 'evil
+  (evil-set-initial-state 'plant-buffer-mode 'normal)
+  (evil-define-key* 'normal plant-buffer-mode-map
+    "?"            #'plant-dispatch
+    "gr"           #'plant-buffer-refresh
+    "c"            #'plant-buffer-create-workspace
+    (kbd "RET")    #'plant-buffer-open-at-point
+    "d"            #'plant-buffer-workspace-delete-at-point
+    "r"            #'plant-buffer-workspace-register-at-point
+    "u"            #'plant-buffer-workspace-unregister-at-point
+    "q"            #'quit-window)
+  (add-hook 'plant-buffer-mode-hook #'evil-normalize-keymaps))
 
 (provide 'plant-buffer)
 ;;; plant-buffer.el ends here

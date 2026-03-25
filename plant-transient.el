@@ -19,13 +19,15 @@
 ;;;###autoload (autoload 'plant-dispatch "plant-transient" nil t)
 (transient-define-prefix plant-dispatch ()
   "Plant dispatch menu."
-  ["Workspace"
-   ("c" "Create workspace"     plant-buffer-create-workspace)
-   ("r" "Register workspace"   plant-buffer-workspace-register-at-point)
-   ("u" "Unregister workspace" plant-buffer-workspace-unregister-at-point)
-   ("d" "Delete workspace"     plant-buffer-workspace-delete-at-point)]
-  ["Buffer"
-   ("g" "Refresh"              plant-buffer-refresh)])
+  [:class transient-columns
+   ["Workspace"
+    ("c" "Create workspace"     plant-buffer-create-workspace)
+    ("r" "Register workspace"   plant-buffer-workspace-register-at-point)
+    ("u" "Unregister workspace" plant-buffer-workspace-unregister-at-point)
+    ("d" "Delete workspace"     plant-buffer-workspace-delete-at-point)]
+   ["Buffer"
+    ("g" "Refresh"              plant-buffer-refresh)
+    ("q" "Quit"                 transient-quit-one)]])
 
 (provide 'plant-transient)
 ;;; plant-transient.el ends here

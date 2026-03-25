@@ -102,7 +102,6 @@
       (with-current-buffer (get-buffer-create plant-buffer-name)
         (plant-buffer-mode)
         (plant-buffer-refresh)
-        ;; Move to the workspace heading
         (goto-char (point-min))
         (search-forward "At Point")
         (let ((ws (plant-buffer--workspace-at-point)))
@@ -123,7 +122,6 @@
       (with-current-buffer (get-buffer-create plant-buffer-name)
         (plant-buffer-mode)
         (plant-buffer-refresh)
-        ;; Move to the file line
         (goto-char (point-min))
         (search-forward "notes.org")
         (let ((data (plant-buffer--file-at-point)))

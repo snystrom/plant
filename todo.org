@@ -12,6 +12,17 @@
   - Set up a test harness that calls =package-initialize= before loading tests
   - Use Cask or similar for test-only dependency management
 
+* TODO Investigate ESC not dismissing transient in evil/Doom
+  Pressing escape in the =plant-dispatch= transient popup does not close it
+  under Doom Emacs with evil-mode. Doom should handle this globally but
+  doesn't seem to. Currently =q= is bound as an explicit quit in the transient.
+
+  Investigate:
+  - Does Doom's =evil-escape= feature intercept =[escape]= before transient?
+  - Does =evil-escape-key-sequence= (usually =fd=) conflict?
+  - Check if magit's transients have the same issue in this Doom config
+  - Consider binding =[escape]= on the transient prefix keymap if scoped fix needed
+
 * TODO Format picker/selector rework
   =plant-format-default= should pull from a list of registered backends so users
   get completion candidates. Users who define custom backends (e.g., an
