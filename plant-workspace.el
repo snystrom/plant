@@ -52,13 +52,10 @@ Only returns immediate subdirectories."
 
 ;;;; Interactive commands
 
-;;;###autoload
-(defun plant-workspace-create (name)
-  "Create a new plant workspace named NAME.
-Creates a directory under `plant-workspace-content-dir', generates
-an initial document using the format backend, saves a record to the
-store, and opens the new file."
-  (interactive "sWorkspace name: ")
+(defun plant-workspace--create (name)
+  "Create workspace NAME without visiting the initial file.
+Returns the file path.  Use `plant-workspace-create' for interactive
+use that also opens the file."
   (let* ((content-dir (plant--require-content-dir))
          (slug (plant-workspace--slug name))
          (ws-dir (expand-file-name slug content-dir)))
@@ -74,7 +71,16 @@ store, and opens the new file."
              :format nil
              :created (format-time-string "%Y-%m-%d")
              :metadata ()))
-      (find-file file))))
+      file)))
+
+;;;###autoload
+(defun plant-workspace-create (name)
+  "Create a new plant workspace named NAME and open the initial file.
+Creates a directory under `plant-workspace-content-dir', generates
+an initial document using the format backend, saves a record to the
+store, and opens the new file."
+  (interactive "sWorkspace name: ")
+  (find-file (plant-workspace--create name)))
 
 ;;;###autoload
 (defun plant-workspace-list ()

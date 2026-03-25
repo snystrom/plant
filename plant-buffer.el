@@ -77,6 +77,7 @@
 (defvar-keymap plant-workspace-section-map
   :doc "Keymap for workspace sections in the plant buffer."
   "RET"   #'plant-buffer-workspace-dired-at-point
+  "a"     #'plant-buffer-create-file-at-point
   "d"     #'plant-buffer-workspace-delete-at-point
   "r"     #'plant-buffer-workspace-register-at-point
   "u"     #'plant-buffer-workspace-unregister-at-point)
@@ -252,17 +253,27 @@ Excludes hidden files and directories (starting with dot)."
       (let ((id (plist-get ws :id)))
         (unless (plist-get ws :registered-to)
           (user-error "Workspace '%s' is not registered" (plist-get ws :name)))
-        (plant-workspace-unregister id)
-        (plant-buffer-refresh))
+        (when (yes-or-no-p
+               (format "Unregister workspace '%s' and move back to content dir? "
+                       (plist-get ws :name)))
+          (plant-workspace-unregister id)
+          (plant-buffer-refresh)))
     (user-error "No workspace at point")))
 
-(defun plant-buffer-create-workspace ()
-  "Create a workspace and refresh the plant buffer."
-  (interactive)
-  (call-interactively #'plant-workspace-create)
-  (when-let* ((buf (get-buffer plant-buffer-name)))
-    (with-current-buffer buf
-      (plant-buffer-refresh))))
+(defun plant-buffer-create-workspace (name)
+  "Create a workspace and refresh the plant buffer without visiting."
+  (interactive "sWorkspace name: ")
+  (plant-workspace--create name)
+  (plant-buffer-refresh))
+
+(defun plant-buffer-create-file-at-point (name)
+  "Create a new file named NAME in the workspace at point."
+  (interactive "sNew file name: ")
+  (if-let* ((ws (plant-buffer--workspace-at-point)))
+      (let ((dir (plist-get ws :path)))
+        (plant-format-create-file name dir)
+        (plant-buffer-refresh))
+    (user-error "No workspace at point")))
 
 ;;;; Mode definition
 
