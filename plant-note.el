@@ -127,7 +127,11 @@ If in a projectile project, sets the project-level target.
 Otherwise, sets the buffer-local target and logs the fallback.
 When called interactively, prompts for a file."
   (interactive
-   (list (read-file-name "Note target file: ")))
+   (let ((dir (or (when-let* ((ws-dir (bound-and-true-p plant-workspace-dir))
+                              (root (plant-note--project-root)))
+                    (expand-file-name ws-dir root))
+                  (plant-note--project-root))))
+     (list (read-file-name "Note target file: " dir))))
   (if (plant-note--project-root)
       (plant-note-target-set-for-project file)
     (plant-note-target-set-for-buffer file)
