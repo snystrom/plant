@@ -30,14 +30,14 @@ Downcases and replaces non-alphanumeric characters with hyphens."
 
 (defun plant-workspace--current ()
   "Return the workspace plist for the current buffer's workspace, or nil.
-Looks up the workspace by matching `plant-workspace-dir' against
-registered workspace paths in the store."
-  (when-let* ((ws-dir (bound-and-true-p plant-workspace-dir))
-              (project-root (and (fboundp 'projectile-project-root)
-                                 (projectile-project-root)))
-              (abs-ws-dir (expand-file-name ws-dir project-root)))
+Finds the nearest .plant.el ancestor, resolves the workspace path,
+and looks it up in the store."
+  (when-let* ((abs-ws-dir (plant-workspace--resolve-dir)))
     (cl-find-if (lambda (ws)
-                  (file-equal-p (plist-get ws :path) abs-ws-dir))
+                  (let ((ws-path (plist-get ws :path)))
+                    (and ws-path
+                         (file-exists-p ws-path)
+                         (file-equal-p ws-path abs-ws-dir))))
                 (plant-store-workspace-list))))
 
 (defun plant-workspace--content-dir-workspaces ()
@@ -71,6 +71,7 @@ use that also opens the file."
              :format nil
              :created (format-time-string "%Y-%m-%d")
              :metadata ()))
+      (plant--write-config ws-dir '(:workspace-dir "."))
       file)))
 
 ;;;###autoload
@@ -113,16 +114,11 @@ Prompts with `completing-read' and opens the selected workspace directory."
 ;;;###autoload
 (defun plant-workspace-find-file ()
   "Find a file within the current plant workspace.
-Uses `plant-workspace-dir' to determine the workspace, then
-delegates to projectile or built-in file finding."
+Uses .plant.el to determine the workspace, then delegates to
+projectile or built-in file finding."
   (interactive)
-  (let* ((ws-dir (or (bound-and-true-p plant-workspace-dir)
-                     (user-error "No plant workspace active in this buffer")))
-         (project-root (and (fboundp 'projectile-project-root)
-                            (projectile-project-root)))
-         (abs-dir (if project-root
-                      (expand-file-name ws-dir project-root)
-                    (expand-file-name ws-dir))))
+  (let ((abs-dir (or (plant-workspace--resolve-dir)
+                     (user-error "No plant workspace active in this buffer"))))
     (unless (file-directory-p abs-dir)
       (user-error "Workspace directory does not exist: %s" abs-dir))
     (if (fboundp 'projectile-find-file-in-directory)
@@ -131,13 +127,13 @@ delegates to projectile or built-in file finding."
         (call-interactively #'find-file)))))
 
 ;;;###autoload
-(defun plant-workspace-register (workspace-id project-dir)
+(defun plant-workspace-register (workspace-id project-dir &optional ws-rel-dir)
   "Register workspace WORKSPACE-ID to PROJECT-DIR.
 Moves the workspace directory from the content directory into the
-project.  The destination within the project is determined by
-`plant-workspace-dir' in the project's dir-locals.
+project at WS-REL-DIR (relative path within the project).
+Writes a .plant.el in PROJECT-DIR for discovery.
 
-When called interactively, prompts for both the workspace and project."
+When called interactively, prompts for workspace, project, and relative path."
   (interactive
    (let* ((workspaces (cl-remove-if
                        (lambda (ws) (plist-get ws :registered-to))
@@ -150,13 +146,16 @@ When called interactively, prompts for both the workspace and project."
                               workspaces))
           (choice (completing-read "Register workspace: " candidates nil t))
           (ws-id (cdr (assoc choice candidates #'equal)))
-          (project (read-directory-name "Target project: ")))
-     (list ws-id project)))
+          (project (read-directory-name "Target project: "))
+          (default-rel (or plant-workspace-dir "specs/"))
+          (rel-dir (read-string
+                    (format "Workspace path in project (default %s): " default-rel)
+                    nil nil default-rel)))
+     (list ws-id project rel-dir)))
   (let* ((ws (plant-store-workspace-get workspace-id))
          (_ (unless ws (user-error "Workspace not found: %s" workspace-id)))
          (src-path (plist-get ws :path))
-         ;; Read plant-workspace-dir from the project's dir-locals
-         (dest-rel (plant-workspace--read-project-ws-dir project-dir))
+         (dest-rel (or ws-rel-dir plant-workspace-dir "specs/"))
          (dest-path (directory-file-name (expand-file-name dest-rel project-dir)))
          (expanded-project-dir (expand-file-name project-dir))
          (new-ws (list :id (plist-get ws :id)
@@ -179,6 +178,9 @@ When called interactively, prompts for both the workspace and project."
        ;; Rollback store to original state
        (plant-store-workspace-save ws)
        (signal (car err) (cdr err))))
+    ;; Write .plant.el for discovery from child directories
+    (plant--write-config expanded-project-dir
+                         (list :workspace-dir dest-rel))
     (message "Workspace '%s' registered to %s" (plist-get ws :name) project-dir)))
 
 ;;;###autoload
@@ -261,6 +263,9 @@ NAME defaults to the directory basename."
            :format nil
            :created (format-time-string "%Y-%m-%d")
            :metadata ()))
+    ;; Write .plant.el in the parent for discovery
+    (let ((dir-name (file-name-nondirectory abs-dir)))
+      (plant--write-config parent (list :workspace-dir dir-name)))
     (message "Adopted '%s' as plant workspace" ws-name)))
 
 ;;;###autoload
@@ -387,30 +392,6 @@ PROMPT is the string shown to the user."
                              workspaces))
          (choice (completing-read prompt candidates nil t)))
     (cdr (assoc choice candidates #'equal))))
-
-(defun plant-workspace--read-project-ws-dir (project-dir)
-  "Read `plant-workspace-dir' from PROJECT-DIR's dir-locals.
-Returns the relative path string, or signals an error if not configured."
-  (let* ((dir-locals-file (expand-file-name ".dir-locals.el" project-dir))
-         (result nil))
-    (when (file-exists-p dir-locals-file)
-      (let ((dir-local-vars
-             (with-temp-buffer
-               (insert-file-contents dir-locals-file)
-               (goto-char (point-min))
-               (ignore-errors (read (current-buffer))))))
-        ;; dir-locals format: ((MODE-OR-NIL . ((VAR . VAL) ...)) ...)
-        (dolist (entry dir-local-vars)
-          (when (null (car entry))
-            (let ((vars (cdr entry)))
-              (when-let ((pair (assq 'plant-workspace-dir vars)))
-                (setq result (cdr pair))))))))
-    (unless result
-      (user-error
-       "Target project has no plant-workspace-dir in .dir-locals.el.
-Configure it first, e.g.:
-  ((nil . ((plant-workspace-dir . \"specs/\"))))"))
-    result))
 
 (provide 'plant-workspace)
 ;;; plant-workspace.el ends here

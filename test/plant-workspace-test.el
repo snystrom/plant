@@ -75,14 +75,11 @@ Sets up temp content dir, store dir, and format backend."
            (buf nil))
       (unwind-protect
           (progn
-            ;; Set up dir-locals in the project
-            (with-temp-file (expand-file-name ".dir-locals.el" project-dir)
-              (insert "((nil . ((plant-workspace-dir . \"specs/\"))))\n"))
             ;; Create a workspace
             (setq buf (plant-workspace-create "Reg Test"))
             (when (buffer-live-p buf) (kill-buffer buf))
-            ;; Register it
-            (plant-workspace-register "reg-test" project-dir)
+            ;; Register it with explicit relative path
+            (plant-workspace-register "reg-test" project-dir "specs/")
             ;; Verify: moved to project
             (let* ((ws (plant-store-workspace-get "reg-test"))
                    (dest (expand-file-name "specs" project-dir)))
@@ -90,7 +87,10 @@ Sets up temp content dir, store dir, and format backend."
               (should (file-directory-p dest))
               (should-not (file-directory-p
                            (expand-file-name "reg-test"
-                                             plant-workspace-content-dir))))
+                                             plant-workspace-content-dir)))
+              ;; Verify .plant.el was written
+              (should (file-exists-p
+                       (expand-file-name ".plant.el" project-dir))))
             ;; Ingest it back to content dir
             (plant-workspace-ingest "reg-test")
             ;; Verify: moved back, no longer registered
@@ -109,31 +109,15 @@ Sets up temp content dir, store dir, and format backend."
            (buf nil))
       (unwind-protect
           (progn
-            (with-temp-file (expand-file-name ".dir-locals.el" project-dir)
-              (insert "((nil . ((plant-workspace-dir . \"specs/\"))))\n"))
             (setq buf (plant-workspace-create "Unreg Test"))
             (when (buffer-live-p buf) (kill-buffer buf))
-            (plant-workspace-register "unreg-test" project-dir)
+            (plant-workspace-register "unreg-test" project-dir "specs/")
             (let ((dest (expand-file-name "specs" project-dir)))
               (should (file-directory-p dest))
               ;; Unregister — leaves files, removes from store
               (plant-workspace-unregister "unreg-test")
               (should (null (plant-store-workspace-get "unreg-test")))
               (should (file-directory-p dest))))
-        (delete-directory project-dir t)))))
-
-(ert-deftest plant-workspace-test-register-no-dir-locals-errors ()
-  "Registering to a project without plant-workspace-dir should error."
-  (plant-workspace-test-with-env
-    (let* ((project-dir (make-temp-file "plant-project-no-dl-" t))
-           (buf nil))
-      (unwind-protect
-          (progn
-            (setq buf (plant-workspace-create "No DL Test"))
-            (when (buffer-live-p buf) (kill-buffer buf))
-            (should-error
-             (plant-workspace-register "no-dl-test" project-dir)
-             :type 'user-error))
         (delete-directory project-dir t)))))
 
 ;;;; Spin-out tests

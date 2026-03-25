@@ -127,9 +127,7 @@ If in a projectile project, sets the project-level target.
 Otherwise, sets the buffer-local target and logs the fallback.
 When called interactively, prompts for a file."
   (interactive
-   (let ((dir (or (when-let* ((ws-dir (bound-and-true-p plant-workspace-dir))
-                              (root (plant-note--project-root)))
-                    (expand-file-name ws-dir root))
+   (let ((dir (or (plant-workspace--resolve-dir)
                   (plant-note--project-root))))
      (list (read-file-name "Note target file: " dir))))
   (if (plant-note--project-root)
@@ -152,8 +150,7 @@ otherwise in the project root, otherwise in `default-directory'.
 Sets as project target if in a project, buffer target otherwise."
   (interactive "sNew note target name: ")
   (let* ((root (plant-note--project-root))
-         (dir (or (when-let ((ws-dir (bound-and-true-p plant-workspace-dir)))
-                    (when root (expand-file-name ws-dir root)))
+         (dir (or (plant-workspace--resolve-dir)
                   root
                   default-directory))
          (file (plant-note-target-new name dir)))

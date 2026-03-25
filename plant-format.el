@@ -68,14 +68,9 @@ Example:
 
 (defun plant-format--workspace-format ()
   "Return the format string from the current workspace's store record, or nil.
-Requires `plant-store' to be loaded and `plant-workspace-dir' to be set.
-Matches the current buffer's workspace by resolving `plant-workspace-dir'
-against the project root and comparing to store records."
-  (when (and (featurep 'plant-store)
-             (bound-and-true-p plant-workspace-dir))
-    (when-let* ((project-root (and (fboundp 'projectile-project-root)
-                                   (projectile-project-root)))
-                (abs-ws-dir (expand-file-name plant-workspace-dir project-root))
+Finds the workspace via .plant.el discovery and checks its :format field."
+  (when (featurep 'plant-store)
+    (when-let* ((abs-ws-dir (plant-workspace--resolve-dir))
                 (ws (cl-find-if
                      (lambda (ws)
                        (let ((ws-path (plist-get ws :path)))

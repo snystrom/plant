@@ -37,28 +37,53 @@
 ;;;; Minor mode tests
 
 (ert-deftest plant-test-mode-lighter-with-workspace ()
-  "Lighter should show workspace name when plant-workspace-dir is set."
-  (with-temp-buffer
-    (setq-local plant-workspace-dir "specs/")
-    (should (equal " Plant:specs" (plant-mode--lighter)))))
+  "Lighter should show workspace name when .plant.el exists."
+  (plant-test-with-env
+    (let* ((ws-dir (expand-file-name "specs" plant-workspace-content-dir)))
+      (make-directory ws-dir t)
+      (plant--write-config plant-workspace-content-dir
+                           '(:workspace-dir "specs"))
+      (let ((test-file (expand-file-name "test.org" ws-dir)))
+        (with-temp-file test-file (insert "test"))
+        (let ((buf (find-file-noselect test-file)))
+          (unwind-protect
+              (with-current-buffer buf
+                (should (equal " Plant:specs" (plant-mode--lighter))))
+            (kill-buffer buf)))))))
 
 (ert-deftest plant-test-mode-lighter-without-workspace ()
-  "Lighter should show just Plant when no workspace dir."
-  (with-temp-buffer
-    (should (equal " Plant" (plant-mode--lighter)))))
+  "Lighter should show just Plant when no .plant.el exists."
+  (let ((default-directory temporary-file-directory))
+    (with-temp-buffer
+      (should (equal " Plant" (plant-mode--lighter))))))
 
-(ert-deftest plant-test-mode-activates-with-workspace-dir ()
-  "plant-mode should activate when plant-workspace-dir is set."
-  (with-temp-buffer
-    (setq-local plant-workspace-dir "plans/")
-    (plant-mode--maybe-activate)
-    (should plant-mode)))
+(ert-deftest plant-test-mode-activates-with-plant-el ()
+  "plant-mode should activate when .plant.el ancestor exists."
+  (plant-test-with-env
+    (let* ((ws-dir (expand-file-name "specs" plant-workspace-content-dir)))
+      (make-directory ws-dir t)
+      (plant--write-config plant-workspace-content-dir
+                           '(:workspace-dir "specs"))
+      (let ((test-file (expand-file-name "test.org" ws-dir)))
+        (with-temp-file test-file (insert "test"))
+        (let ((buf (find-file-noselect test-file)))
+          (unwind-protect
+              (with-current-buffer buf
+                (plant-mode--maybe-activate)
+                (should plant-mode))
+            (kill-buffer buf)))))))
 
 (ert-deftest plant-test-mode-does-not-activate-without ()
-  "plant-mode should not activate when plant-workspace-dir is nil."
-  (with-temp-buffer
-    (plant-mode--maybe-activate)
-    (should-not plant-mode)))
+  "plant-mode should not activate when no .plant.el exists."
+  (let ((test-file (make-temp-file "plant-no-config-" nil ".el")))
+    (unwind-protect
+        (let ((buf (find-file-noselect test-file)))
+          (unwind-protect
+              (with-current-buffer buf
+                (plant-mode--maybe-activate)
+                (should-not plant-mode))
+            (kill-buffer buf)))
+      (delete-file test-file))))
 
 (ert-deftest plant-test-mode-keymap-empty ()
   "plant-mode-map ships with no default bindings.

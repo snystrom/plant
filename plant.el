@@ -66,13 +66,13 @@ Example:
   :group 'plant-workspace)
 
 (defcustom plant-workspace-dir nil
-  "Active plant workspace path, relative to the project root.
-Set via .dir-locals.el for project-specific workspaces.
-When set, `plant-mode' auto-activates in buffers under this project."
+  "Default relative path for plant workspace registration.
+Used as the default value when registering a workspace to a project.
+For example, setting this to \"specs/\" means `plant-workspace-register'
+will default to placing workspaces in a \"specs/\" subdirectory."
   :type '(choice (const :tag "None" nil)
                  (string :tag "Relative path"))
-  :group 'plant-workspace
-  :safe #'stringp)
+  :group 'plant-workspace)
 
 (defcustom plant-format-default "org"
   "Default document format for plant.
@@ -115,11 +115,44 @@ Users can register additional keywords via `plant-note-keyword-register'."
      "plant-workspace-content-dir is not configured.  Set it in your Emacs config, e.g.:
   (setq plant-workspace-content-dir \"~/plant/\")")))
 
+;;;; .plant.el config discovery
+
+(defun plant--find-config ()
+  "Find the nearest .plant.el by walking up from `default-directory'.
+Returns (DIR . PLIST) where DIR is the directory containing .plant.el,
+or nil if not found."
+  (when-let* ((dir (locate-dominating-file default-directory ".plant.el")))
+    (let ((file (expand-file-name ".plant.el" dir)))
+      (condition-case nil
+          (cons (file-name-as-directory dir)
+                (with-temp-buffer
+                  (insert-file-contents file)
+                  (goto-char (point-min))
+                  (read (current-buffer))))
+        (error nil)))))
+
+(defun plant--write-config (dir plist)
+  "Write PLIST to .plant.el in DIR."
+  (let ((file (expand-file-name ".plant.el" dir)))
+    (with-temp-file file
+      (let ((print-level nil)
+            (print-length nil))
+        (insert ";;; .plant.el — plant workspace marker (auto-generated)\n")
+        (pp plist (current-buffer))))))
+
+(defun plant-workspace--resolve-dir ()
+  "Resolve the plant workspace directory to an absolute path.
+Finds the nearest .plant.el and resolves :workspace-dir relative to it."
+  (when-let* ((config (plant--find-config))
+              (base-dir (car config))
+              (ws-dir (plist-get (cdr config) :workspace-dir)))
+    (expand-file-name ws-dir base-dir)))
+
 ;;;; Minor mode
 ;;
 ;; Loading plant.el installs `plant-mode--maybe-activate' on
-;; `hack-local-variables-hook' so plant-mode auto-activates in buffers
-;; where `plant-workspace-dir' is set via dir-locals.
+;; `find-file-hook' so plant-mode auto-activates in buffers
+;; under a directory with a .plant.el ancestor.
 
 (defvar plant-mode-map (make-sparse-keymap)
   "Keymap for `plant-mode'.  Empty by default — users define their own bindings.
@@ -136,7 +169,7 @@ Example configuration:
   "Compute the modeline lighter for `plant-mode'.
 Returns a string like \" Plant:workspace-name\" or \" Plant\" if
 the workspace name cannot be determined."
-  (let* ((ws-dir (bound-and-true-p plant-workspace-dir))
+  (let* ((ws-dir (plant-workspace--resolve-dir))
          (name (when ws-dir
                  (file-name-nondirectory (directory-file-name ws-dir)))))
     (if (and name (not (string-empty-p name)))
@@ -149,19 +182,20 @@ the workspace name cannot be determined."
 Provides a keymap (empty by default, user-configured) and a
 modeline indicator showing the active workspace name.
 
-This mode auto-activates in buffers where `plant-workspace-dir'
-is set via dir-locals."
+This mode auto-activates in buffers under a directory with a
+.plant.el ancestor."
   :lighter (:eval (plant-mode--lighter))
   :keymap plant-mode-map)
 
 (defun plant-mode--maybe-activate ()
-  "Activate `plant-mode' if `plant-workspace-dir' is set in this buffer."
-  (when (and (bound-and-true-p plant-workspace-dir)
-             (not plant-mode))
+  "Activate `plant-mode' if a .plant.el ancestor is found."
+  (when (and (not plant-mode)
+             (buffer-file-name)
+             (plant--find-config))
     (plant-mode 1)))
 
-;; Auto-activate after dir-local variables are applied
-(add-hook 'hack-local-variables-hook #'plant-mode--maybe-activate)
+;; Auto-activate when opening files under a .plant.el ancestor
+(add-hook 'find-file-hook #'plant-mode--maybe-activate)
 
 ;; Provide plant before requiring submodules to break circular requires
 ;; (submodules do (require 'plant) at their top).
