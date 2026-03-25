@@ -81,8 +81,7 @@ Resolution order:
   2. Project-local target (`plant-note--project-targets')
 Returns the file path or signals an error if no target can be resolved."
   (or plant-note--buffer-target
-      (when-let* ((root (and (fboundp 'projectile-project-root)
-                             (projectile-project-root)))
+      (when-let* ((root (plant-note--project-root))
                   (target (cdr (assoc root plant-note--project-targets #'equal))))
         target)
       (user-error
@@ -94,9 +93,12 @@ Returns the file path or signals an error if no target can be resolved."
       (find-file-noselect target-file)))
 
 (defun plant-note--project-root ()
-  "Return the projectile project root, or nil if unavailable."
-  (and (fboundp 'projectile-project-root)
-       (projectile-project-root)))
+  "Return the plant project root, or nil.
+Prefers the .plant.el directory, falls back to `projectile-project-root'."
+  (or (when-let* ((config (plant--find-config)))
+        (car config))
+      (and (fboundp 'projectile-project-root)
+           (projectile-project-root))))
 
 ;;;###autoload
 (defun plant-note-target-set-for-project (file)
@@ -188,7 +190,9 @@ When called interactively, prompts for keyword and body."
 
 (defun plant-note--crossref-context ()
   "Gather crossref context from the current buffer state.
-Requires an active region and a file-visiting buffer in a projectile project.
+Requires an active region and a file-visiting buffer under a .plant.el
+root or projectile project.  Crossref paths are relative to the .plant.el
+directory (preferred) or projectile project root.
 Returns a plist with :rel-path, :start-line, :end-line, :target-buf.
 Signals `user-error' if preconditions are not met."
   (unless (use-region-p)
@@ -196,7 +200,7 @@ Signals `user-error' if preconditions are not met."
   (let* ((file (or (buffer-file-name)
                    (user-error "Buffer is not visiting a file")))
          (root (or (plant-note--project-root)
-                   (user-error "Not in a projectile project")))
+                   (user-error "Not in a plant workspace or project")))
          (rel-path (file-relative-name file root))
          (start-line (line-number-at-pos (region-beginning)))
          (end-line (let ((end (region-end)))
