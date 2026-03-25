@@ -25,12 +25,34 @@ Add to your load path and require:
 
 ```elisp
 (require 'plant)
-(require 'plant-store)
-(require 'plant-format)
-(require 'plant-format-org)       ;; org-mode format backend
-(require 'plant-format-markdown)  ;; markdown format backend
-(require 'plant-workspace)
-(require 'plant-note)
+```
+
+This loads all subsystems: store, format backends (org + markdown), workspace, and note.
+
+### Doom Emacs
+
+Add plant to your load path (e.g., clone to `~/.doom.d/local/plant/`) and configure in `config.el`:
+
+```elisp
+;; packages.el
+(package! plant :recipe (:local-repo "local/plant"))
+
+;; config.el
+(after! plant
+  (setq plant-workspace-content-dir "~/plant/"))
+```
+
+Optional keybindings under the plant-mode keymap:
+
+```elisp
+(after! plant
+  (define-key plant-mode-map (kbd "C-c p n") #'plant-note-insert)
+  (define-key plant-mode-map (kbd "C-c p c") #'plant-note-crossref)
+  (define-key plant-mode-map (kbd "C-c p C") #'plant-note-crossref-source)
+  (define-key plant-mode-map (kbd "C-c p t") #'plant-note-target-set-dwim)
+  (define-key plant-mode-map (kbd "C-c p T") #'plant-note-target-new-dwim)
+  (define-key plant-mode-map (kbd "C-c p f") #'plant-workspace-find-file)
+  (define-key plant-mode-map (kbd "C-c p l") #'plant-workspace-list))
 ```
 
 ## Required Configuration
@@ -163,6 +185,36 @@ To override a single handler of an existing backend:
 ```elisp
 (plant-format-override 'org :crossref #'my-custom-org-crossref)
 ```
+
+## Minor Mode (`plant-mode`)
+
+`plant-mode` is a minor mode that auto-activates in buffers where `plant-workspace-dir` is set (via `.dir-locals.el`). It provides:
+
+- A modeline indicator: `Plant:workspace-name`
+- An empty keymap (`plant-mode-map`) for user-defined bindings
+
+### Example keybindings
+
+```elisp
+(define-key plant-mode-map (kbd "C-c p n") #'plant-note-insert)
+(define-key plant-mode-map (kbd "C-c p c") #'plant-note-crossref)
+(define-key plant-mode-map (kbd "C-c p C") #'plant-note-crossref-source)
+(define-key plant-mode-map (kbd "C-c p t") #'plant-note-target-set-dwim)
+(define-key plant-mode-map (kbd "C-c p T") #'plant-note-target-new-dwim)
+(define-key plant-mode-map (kbd "C-c p f") #'plant-workspace-find-file)
+(define-key plant-mode-map (kbd "C-c p l") #'plant-workspace-list)
+```
+
+## Configuration Reference
+
+| Variable | Scope | Default | Description |
+|---|---|---|---|
+| `plant-workspace-content-dir` | Global | `nil` (required) | Root directory for unregistered workspaces |
+| `plant-workspace-dir` | Dir-local | `nil` | Active workspace path relative to project |
+| `plant-format-default` | Global | `"org"` | Default document format |
+| `plant-format` | Dir-local | `nil` | Per-project format override |
+| `plant-store-directory` | Global | `<user-emacs-directory>/plant/` | Metadata storage location |
+| `plant-note-default-keywords` | Global | `(question blocking response todo)` | Built-in keyword list |
 
 ## Running Tests
 

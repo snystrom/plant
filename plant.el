@@ -163,5 +163,16 @@ is set via dir-locals."
 ;; Auto-activate after dir-local variables are applied
 (add-hook 'hack-local-variables-hook #'plant-mode--maybe-activate)
 
+;; Provide plant before requiring submodules to break circular requires
+;; (submodules do (require 'plant) at their top).
 (provide 'plant)
+
+;;;; Load submodules
+(require 'plant-store)
+(require 'plant-format)
+(require 'plant-format-org)
+(require 'plant-format-markdown)
+(require 'plant-workspace)
+(require 'plant-note)
+
 ;;; plant.el ends here
