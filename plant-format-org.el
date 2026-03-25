@@ -16,9 +16,10 @@
 (defun plant-format-org-create-file (name dir)
   "Create an org-mode document named NAME in DIR.
 Returns the file path."
-  (let ((file (expand-file-name (concat name ".org") dir)))
-    (unless (file-directory-p dir)
-      (make-directory dir t))
+  (let* ((file (expand-file-name (concat name ".org") dir))
+         (parent (file-name-directory file)))
+    (unless (file-directory-p parent)
+      (make-directory parent t))
     (with-temp-file file
       (insert (format "#+TITLE: %s\n\n" name)))
     file))

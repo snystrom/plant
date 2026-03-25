@@ -72,6 +72,10 @@
   ((keymap :initform 'plant-file-section-map))
   "Section representing a file within a workspace.")
 
+(defclass plant-dir-section (magit-section)
+  ((keymap :initform 'plant-dir-section-map))
+  "Section representing a subdirectory within a workspace.")
+
 ;;;; Section keymaps
 
 (defvar-keymap plant-workspace-section-map
@@ -85,6 +89,12 @@
 (defvar-keymap plant-file-section-map
   :doc "Keymap for file sections in the plant buffer."
   "RET"   #'plant-buffer-file-open-at-point)
+
+(defvar-keymap plant-dir-section-map
+  :doc "Keymap for directory sections in the plant buffer."
+  "RET"   #'plant-buffer-dir-dired-at-point
+  "a"     #'plant-buffer-create-file-at-point
+  "s"     #'plant-buffer-spin-out-at-point)
 
 ;;;; Buffer-local state
 
@@ -103,6 +113,12 @@
   "Return the (workspace-plist . file-path) cons at point, or nil."
   (when-let* ((section (magit-current-section)))
     (and (plant-file-section-p section)
+         (oref section value))))
+
+(defun plant-buffer--dir-at-point ()
+  "Return the (workspace-plist . dir-path) cons at point, or nil."
+  (when-let* ((section (magit-current-section)))
+    (and (plant-dir-section-p section)
          (oref section value))))
 
 ;;;; Refresh
@@ -162,19 +178,65 @@
       (insert "\n"))))
 
 (defun plant-buffer--insert-workspace-files (ws)
-  "Insert file sections for workspace WS."
+  "Insert file and directory sections for workspace WS.
+Top-level files render directly.  Files in subdirectories are grouped
+under collapsible directory sections."
   (let* ((ws-path (plist-get ws :path))
          (files (when (file-directory-p ws-path)
                   (plant-buffer--list-files ws-path))))
     (if files
-        (dolist (file files)
-          (let* ((rel-path (file-relative-name file ws-path))
-                 (value (cons ws file)))
-            (magit-insert-section (plant-file-section value)
-              (magit-insert-heading
-                (format "    %s\n"
-                        (propertize rel-path 'face 'plant-file-name))))))
+        (let ((grouped (plant-buffer--group-files-by-dir files ws-path)))
+          ;; Top-level files first
+          (dolist (file (alist-get nil grouped))
+            (plant-buffer--insert-file-section ws file ws-path "    "))
+          ;; Subdirectory sections
+          (dolist (entry grouped)
+            (when (car entry)  ; skip nil (top-level) group
+              (let* ((dir-name (car entry))
+                     (dir-files (cdr entry))
+                     (abs-dir (expand-file-name dir-name ws-path))
+                     (dir-value (cons ws abs-dir)))
+                (magit-insert-section (plant-dir-section dir-value t)
+                  (magit-insert-heading
+                    (format "    %s\n"
+                            (propertize (concat dir-name "/")
+                                        'face 'plant-workspace-heading)))
+                  (dolist (file dir-files)
+                    (plant-buffer--insert-file-section ws file ws-path "      ")))))))
       (insert (propertize "    (no files)\n" 'face 'shadow)))))
+
+(defun plant-buffer--insert-file-section (ws file ws-path indent)
+  "Insert a file section for FILE in workspace WS.
+WS-PATH is the workspace root.  INDENT is the leading whitespace."
+  (let* ((rel-path (file-relative-name file ws-path))
+         (basename (file-name-nondirectory file))
+         (value (cons ws file)))
+    (magit-insert-section (plant-file-section value)
+      (magit-insert-heading
+        (format "%s%s\n" indent
+                (propertize basename 'face 'plant-file-name))))))
+
+(defun plant-buffer--group-files-by-dir (files ws-path)
+  "Group FILES by their immediate parent directory relative to WS-PATH.
+Returns an alist of (DIR-NAME . FILES) where DIR-NAME is nil for
+top-level files and a relative directory name for nested files."
+  (let ((groups nil))
+    (dolist (file files)
+      (let* ((rel (file-relative-name file ws-path))
+             (dir (let ((parent (file-name-directory rel)))
+                    (when parent
+                      (directory-file-name parent))))
+             ;; Only group by immediate subdirs, not deeply nested
+             (group-key (when (and dir (not (string-match-p "/" dir)))
+                          dir)))
+        ;; For deeply nested files (dir contains /), use the top-level subdir
+        (when (and dir (not group-key))
+          (setq group-key (car (split-string dir "/"))))
+        (let ((existing (assoc group-key groups #'equal)))
+          (if existing
+              (setcdr existing (append (cdr existing) (list file)))
+            (push (cons group-key (list file)) groups)))))
+    (nreverse groups)))
 
 (defun plant-buffer--list-files (directory)
   "Return a list of files in DIRECTORY, recursively.
@@ -213,6 +275,7 @@ Excludes hidden files and directories (starting with dot)."
   (interactive)
   (cond
    ((plant-buffer--file-at-point) (plant-buffer-file-open-at-point))
+   ((plant-buffer--dir-at-point) (plant-buffer-dir-dired-at-point))
    ((plant-buffer--workspace-at-point) (plant-buffer-workspace-dired-at-point))
    (t (user-error "Nothing at point"))))
 
@@ -267,13 +330,42 @@ Excludes hidden files and directories (starting with dot)."
   (plant-buffer-refresh))
 
 (defun plant-buffer-create-file-at-point (name)
-  "Create a new file named NAME in the workspace at point."
+  "Create a new file in the workspace or subdirectory at point.
+When point is on a directory section, creates the file inside that directory.
+When point is on a workspace heading, creates at the workspace root."
   (interactive "sNew file name: ")
-  (if-let* ((ws (plant-buffer--workspace-at-point)))
-      (let ((dir (plist-get ws :path)))
-        (plant-format-create-file name dir)
+  (let* ((dir-data (plant-buffer--dir-at-point))
+         (ws-data (plant-buffer--workspace-at-point))
+         (ws (cond (dir-data (car dir-data))
+                   (ws-data ws-data)
+                   (t (user-error "No workspace at point"))))
+         (base-dir (if dir-data
+                       (cdr dir-data)
+                     (plist-get ws :path))))
+    (plant-format-create-file name base-dir)
+    (plant-buffer-refresh)))
+
+(defun plant-buffer-dir-dired-at-point ()
+  "Open the directory at point in dired."
+  (interactive)
+  (if-let* ((data (plant-buffer--dir-at-point)))
+      (let ((dir (cdr data)))
+        (if (file-directory-p dir)
+            (dired dir)
+          (user-error "Directory does not exist: %s" dir)))
+    (user-error "No directory at point")))
+
+(defun plant-buffer-spin-out-at-point ()
+  "Spin out the subdirectory at point into its own workspace."
+  (interactive)
+  (if-let* ((data (plant-buffer--dir-at-point)))
+      (let* ((ws (car data))
+             (dir-path (cdr data))
+             (subdir-name (file-name-nondirectory dir-path))
+             (new-name (read-string "New workspace name: " subdir-name)))
+        (plant-workspace--do-spin-out ws subdir-name new-name)
         (plant-buffer-refresh))
-    (user-error "No workspace at point")))
+    (user-error "No directory at point")))
 
 ;;;; Mode definition
 

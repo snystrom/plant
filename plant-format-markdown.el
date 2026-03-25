@@ -16,9 +16,10 @@
 (defun plant-format-markdown-create-file (name dir)
   "Create a markdown document named NAME in DIR.
 Returns the file path."
-  (let ((file (expand-file-name (concat name ".md") dir)))
-    (unless (file-directory-p dir)
-      (make-directory dir t))
+  (let* ((file (expand-file-name (concat name ".md") dir))
+         (parent (file-name-directory file)))
+    (unless (file-directory-p parent)
+      (make-directory parent t))
     (with-temp-file file
       (insert (format "# %s\n\n" name)))
     file))
