@@ -83,6 +83,7 @@
   :doc "Keymap for workspace sections in the plant buffer."
   "RET"   #'plant-buffer-workspace-dired-at-point
   "a"     #'plant-buffer-create-file-at-point
+  "R"     #'plant-buffer-workspace-rename-at-point
   "d"     #'plant-buffer-workspace-delete-at-point
   "r"     #'plant-buffer-workspace-register-at-point
   "u"     #'plant-transient-unregister)
@@ -344,6 +345,15 @@ Excludes hidden files and directories (starting with dot)."
   (plant-workspace--create name)
   (plant-buffer-refresh))
 
+(defun plant-buffer-workspace-rename-at-point (new-name)
+  "Rename the workspace at point."
+  (interactive "sNew workspace name: ")
+  (if-let* ((ws (plant-buffer--workspace-at-point)))
+      (progn
+        (plant-workspace-rename (plist-get ws :id) new-name)
+        (plant-buffer-refresh))
+    (user-error "No workspace at point")))
+
 (defun plant-buffer-adopt-workspace ()
   "Adopt an existing directory as a workspace and refresh."
   (interactive)
@@ -415,6 +425,7 @@ When point is on a workspace heading, creates at the workspace root."
     "gr"           #'plant-buffer-refresh
     "c"            #'plant-buffer-create-workspace
     (kbd "RET")    #'plant-buffer-open-at-point
+    "R"            #'plant-buffer-workspace-rename-at-point
     "d"            #'plant-buffer-workspace-delete-at-point
     "r"            #'plant-buffer-workspace-register-at-point
     "u"            #'plant-transient-unregister

@@ -273,6 +273,59 @@ The workspace is determined from `plant-workspace-dir' and the project root."
          (ws-path (plist-get ws :path)))
     (find-file (plant-format-create-file name ws-path))))
 
+;;;###autoload
+(defun plant-workspace-rename (workspace-id new-name)
+  "Rename workspace WORKSPACE-ID to NEW-NAME.
+Updates the store record's :name and :id (slug).  If the workspace is
+unregistered (in the content directory), also renames the directory on disk.
+If registered, the directory stays where it is — the new id is used when
+the workspace is later ingested."
+  (interactive
+   (let* ((workspaces (plant-store-workspace-list))
+          (_ (unless workspaces (user-error "No workspaces")))
+          (candidates (mapcar (lambda (ws)
+                                (cons (plist-get ws :name)
+                                      (plist-get ws :id)))
+                              workspaces))
+          (choice (completing-read "Rename workspace: " candidates nil t))
+          (id (cdr (assoc choice candidates #'equal)))
+          (new (read-string "New name: ")))
+     (list id new)))
+  (let* ((ws (or (plant-store-workspace-get workspace-id)
+                 (user-error "Workspace not found: %s" workspace-id)))
+         (new-slug (plant-workspace--slug new-name))
+         (old-id (plist-get ws :id))
+         (registered (plist-get ws :registered-to)))
+    (when (and (not (equal old-id new-slug))
+               (plant-store-workspace-get new-slug))
+      (user-error "Workspace with id '%s' already exists" new-slug))
+    (let ((new-path (if registered
+                        ;; Registered: directory stays, just update record
+                        (plist-get ws :path)
+                      ;; Unregistered: rename directory on disk
+                      (let* ((old-path (plist-get ws :path))
+                             (content-dir (plant--require-content-dir))
+                             (dest (expand-file-name new-slug content-dir)))
+                        (when (and (not (equal old-path dest))
+                                   (file-exists-p dest))
+                          (user-error "Directory already exists: %s" dest))
+                        (when (and (not (equal old-path dest))
+                                   (file-directory-p old-path))
+                          (rename-file old-path dest))
+                        dest))))
+      ;; Delete old record if id changed, save new one
+      (unless (equal old-id new-slug)
+        (plant-store-workspace-delete old-id))
+      (plant-store-workspace-save
+       (list :id new-slug
+             :name new-name
+             :path new-path
+             :registered-to registered
+             :format (plist-get ws :format)
+             :created (plist-get ws :created)
+             :metadata (plist-get ws :metadata)))
+      (message "Renamed '%s' to '%s'" (plist-get ws :name) new-name))))
+
 (defun plant-workspace--do-spin-out (ws subdir new-name)
   "Move SUBDIR from workspace WS into a new workspace named NEW-NAME.
 WS is a workspace plist.  This is the non-interactive core of `plant-workspace-spin-out'."

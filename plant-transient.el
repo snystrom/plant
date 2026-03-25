@@ -18,6 +18,7 @@
 (declare-function plant-buffer-workspace-unregister-at-point "plant-buffer" ())
 (declare-function plant-buffer-workspace-ingest-at-point "plant-buffer" ())
 (declare-function plant-buffer-adopt-workspace "plant-buffer" ())
+(declare-function plant-buffer-workspace-rename-at-point "plant-buffer" (new-name))
 
 ;;;###autoload (autoload 'plant-dispatch "plant-transient" nil t)
 (transient-define-prefix plant-dispatch ()
@@ -25,6 +26,7 @@
   ["Workspace"
    ("c" "Create workspace"      plant-buffer-create-workspace)
    ("i" "Import/adopt directory" plant-buffer-adopt-workspace)
+   ("R" "Rename workspace"      plant-buffer-workspace-rename-at-point)
    ("r" "Register workspace"    plant-buffer-workspace-register-at-point)
    ("u" "Unregister..."         plant-transient-unregister)
    ("d" "Delete workspace"      plant-buffer-workspace-delete-at-point)]
