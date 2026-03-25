@@ -19,6 +19,7 @@
 (require 'plant-workspace)
 
 (declare-function plant-dispatch "plant-transient" ())
+(declare-function plant-transient-unregister "plant-transient" ())
 
 ;;;; Customization
 
@@ -84,7 +85,7 @@
   "a"     #'plant-buffer-create-file-at-point
   "d"     #'plant-buffer-workspace-delete-at-point
   "r"     #'plant-buffer-workspace-register-at-point
-  "u"     #'plant-buffer-workspace-unregister-at-point)
+  "u"     #'plant-transient-unregister)
 
 (defvar-keymap plant-file-section-map
   :doc "Keymap for file sections in the plant buffer."
@@ -310,16 +311,30 @@ Excludes hidden files and directories (starting with dot)."
     (user-error "No workspace at point")))
 
 (defun plant-buffer-workspace-unregister-at-point ()
-  "Unregister the workspace at point."
+  "Unregister the workspace at point, leaving files in place."
   (interactive)
   (if-let* ((ws (plant-buffer--workspace-at-point)))
       (let ((id (plist-get ws :id)))
         (unless (plist-get ws :registered-to)
           (user-error "Workspace '%s' is not registered" (plist-get ws :name)))
         (when (yes-or-no-p
-               (format "Unregister workspace '%s' and move back to content dir? "
+               (format "Unregister workspace '%s'? (files left in place) "
                        (plist-get ws :name)))
           (plant-workspace-unregister id)
+          (plant-buffer-refresh)))
+    (user-error "No workspace at point")))
+
+(defun plant-buffer-workspace-ingest-at-point ()
+  "Ingest the workspace at point into the content directory."
+  (interactive)
+  (if-let* ((ws (plant-buffer--workspace-at-point)))
+      (let ((id (plist-get ws :id)))
+        (unless (plist-get ws :registered-to)
+          (user-error "Workspace '%s' is not registered" (plist-get ws :name)))
+        (when (yes-or-no-p
+               (format "Ingest workspace '%s' into content dir? (moves files) "
+                       (plist-get ws :name)))
+          (plant-workspace-ingest id)
           (plant-buffer-refresh)))
     (user-error "No workspace at point")))
 
@@ -327,6 +342,12 @@ Excludes hidden files and directories (starting with dot)."
   "Create a workspace and refresh the plant buffer without visiting."
   (interactive "sWorkspace name: ")
   (plant-workspace--create name)
+  (plant-buffer-refresh))
+
+(defun plant-buffer-adopt-workspace ()
+  "Adopt an existing directory as a workspace and refresh."
+  (interactive)
+  (call-interactively #'plant-workspace-adopt)
   (plant-buffer-refresh))
 
 (defun plant-buffer-create-file-at-point (name)
@@ -374,6 +395,7 @@ When point is on a workspace heading, creates at the workspace root."
   :parent magit-section-mode-map
   "g"   #'plant-buffer-refresh
   "c"   #'plant-buffer-create-workspace
+  "i"   #'plant-buffer-adopt-workspace
   "q"   #'quit-window
   "?"   #'plant-dispatch)
 
@@ -395,7 +417,8 @@ When point is on a workspace heading, creates at the workspace root."
     (kbd "RET")    #'plant-buffer-open-at-point
     "d"            #'plant-buffer-workspace-delete-at-point
     "r"            #'plant-buffer-workspace-register-at-point
-    "u"            #'plant-buffer-workspace-unregister-at-point
+    "u"            #'plant-transient-unregister
+    "i"            #'plant-buffer-adopt-workspace
     "q"            #'quit-window)
   (add-hook 'plant-buffer-mode-hook #'evil-normalize-keymaps))
 

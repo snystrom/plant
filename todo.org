@@ -28,3 +28,10 @@
   get completion candidates. Users who define custom backends (e.g., an
   alternative org backend) can select via the picker. =setq= still works for
   setting defaults directly.
+
+  the way it works today we use special keywords like "org" or "md", we should have a two component system:
+   - a list of backends that can be selected (so users can have complex setups)
+   - a list of formats and their default backend to use (configurable at workspace level for advanced users)
+    - this becomes the default way of working, files with no extension follow the workspace default keyword backend
+    - if on file creation the file is given an extension and the extension matches a registered backend, use that one!
+   - all of the notes methods dispatch based on the extension of the active notes file/buffer, fallback to workspace default

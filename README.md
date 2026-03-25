@@ -90,7 +90,8 @@ Open the plant dashboard with `M-x plant-status`. This shows all workspaces with
 | `RET` | On file | Open file |
 | `d` | On workspace | Delete workspace |
 | `r` | On workspace | Register workspace to a project |
-| `u` | On workspace | Unregister workspace |
+| `u` | On workspace | Unregister menu (leave in place or ingest) |
+| `i` | Anywhere | Import/adopt existing directory |
 | `TAB` | On section | Toggle section collapse |
 | `n` / `p` | Anywhere | Move between sections |
 
@@ -103,10 +104,13 @@ Workspaces are the unit of organization in plant. Each workspace is a directory 
 | Command | Description |
 |---|---|
 | `plant-workspace-create` | Create a new workspace in the content directory |
+| `plant-workspace-new-file` | Create a new file in the current workspace and open it |
 | `plant-workspace-list` | List all workspaces, jump to one |
 | `plant-workspace-find-file` | Find a file within the current workspace |
+| `plant-workspace-adopt` | Track an existing directory as a plant workspace |
 | `plant-workspace-register` | Move a workspace into a project directory |
-| `plant-workspace-unregister` | Move a workspace back to the content directory |
+| `plant-workspace-unregister` | Stop tracking a workspace (leave files in place) |
+| `plant-workspace-ingest` | Move a registered workspace into the content directory |
 | `plant-workspace-spin-out` | Promote a subdirectory into its own workspace |
 
 ### Registration
@@ -119,6 +123,19 @@ Registration moves a workspace from `plant-workspace-content-dir` into a project
 ```
 
 Plant reads this value to determine where to place the workspace within the project. After registration, plant tracks the new location in its store.
+
+### Adopting existing directories
+
+Use `plant-workspace-adopt` to track an existing directory (e.g., a repo's `docs/` folder) as a plant workspace without moving it. The directory stays in place and plant tracks it as a registered workspace.
+
+### Unregistering vs. ingesting
+
+When removing a workspace from plant tracking, there are two options:
+
+- **Unregister** (`plant-workspace-unregister`): Stop tracking the workspace. Files are left where they are. Use this when returning ownership to the original project (e.g., after adopting a repo's docs directory).
+- **Ingest** (`plant-workspace-ingest`): Move the workspace files into `plant-workspace-content-dir`. Plant takes full ownership. Use this when you want the workspace available for re-registration to a different project.
+
+In the dashboard (`?` → `u`), a sub-menu offers both options.
 
 ### Agentsmith Compatibility
 

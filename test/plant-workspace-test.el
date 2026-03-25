@@ -68,8 +68,8 @@ Sets up temp content dir, store dir, and format backend."
 
 ;;;; Register / unregister tests
 
-(ert-deftest plant-workspace-test-register-and-unregister ()
-  "Registering should move the workspace; unregistering should move it back."
+(ert-deftest plant-workspace-test-register-and-ingest ()
+  "Registering should move the workspace; ingesting should move it back."
   (plant-workspace-test-with-env
     (let* ((project-dir (make-temp-file "plant-project-" t))
            (buf nil))
@@ -91,14 +91,35 @@ Sets up temp content dir, store dir, and format backend."
               (should-not (file-directory-p
                            (expand-file-name "reg-test"
                                              plant-workspace-content-dir))))
-            ;; Unregister it
-            (plant-workspace-unregister "reg-test")
-            ;; Verify: moved back
+            ;; Ingest it back to content dir
+            (plant-workspace-ingest "reg-test")
+            ;; Verify: moved back, no longer registered
             (let ((ws (plant-store-workspace-get "reg-test")))
+              (should ws)
               (should (null (plist-get ws :registered-to)))
               (should (file-directory-p
                        (expand-file-name "reg-test"
                                          plant-workspace-content-dir)))))
+        (delete-directory project-dir t)))))
+
+(ert-deftest plant-workspace-test-unregister-leaves-files ()
+  "Unregistering should remove store record but leave files in place."
+  (plant-workspace-test-with-env
+    (let* ((project-dir (make-temp-file "plant-project-unreg-" t))
+           (buf nil))
+      (unwind-protect
+          (progn
+            (with-temp-file (expand-file-name ".dir-locals.el" project-dir)
+              (insert "((nil . ((plant-workspace-dir . \"specs/\"))))\n"))
+            (setq buf (plant-workspace-create "Unreg Test"))
+            (when (buffer-live-p buf) (kill-buffer buf))
+            (plant-workspace-register "unreg-test" project-dir)
+            (let ((dest (expand-file-name "specs" project-dir)))
+              (should (file-directory-p dest))
+              ;; Unregister — leaves files, removes from store
+              (plant-workspace-unregister "unreg-test")
+              (should (null (plant-store-workspace-get "unreg-test")))
+              (should (file-directory-p dest))))
         (delete-directory project-dir t)))))
 
 (ert-deftest plant-workspace-test-register-no-dir-locals-errors ()

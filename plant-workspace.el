@@ -183,22 +183,27 @@ When called interactively, prompts for both the workspace and project."
 
 ;;;###autoload
 (defun plant-workspace-unregister (workspace-id)
-  "Unregister workspace WORKSPACE-ID, moving it back to the content directory.
+  "Unregister workspace WORKSPACE-ID, removing it from plant tracking.
+The workspace directory is left in place.  Use `plant-workspace-ingest'
+to move the files into the content directory instead.
 When called interactively, prompts for a registered workspace."
   (interactive
-   (let* ((workspaces (cl-remove-if-not
-                       (lambda (ws) (plist-get ws :registered-to))
-                       (plant-store-workspace-list)))
-          (_ (unless workspaces
-               (user-error "No registered workspaces to unregister")))
-          (candidates (mapcar (lambda (ws)
-                                (cons (format "%s [at %s]"
-                                              (plist-get ws :name)
-                                              (plist-get ws :registered-to))
-                                      (plist-get ws :id)))
-                              workspaces))
-          (choice (completing-read "Unregister workspace: " candidates nil t)))
-     (list (cdr (assoc choice candidates #'equal)))))
+   (list (plant-workspace--read-registered-id "Unregister workspace: ")))
+  (let* ((ws (plant-store-workspace-get workspace-id))
+         (_ (unless ws (user-error "Workspace not found: %s" workspace-id)))
+         (name (plist-get ws :name))
+         (path (plist-get ws :path)))
+    (plant-store-workspace-delete workspace-id)
+    (message "Unregistered '%s' — files left at %s" name path)))
+
+;;;###autoload
+(defun plant-workspace-ingest (workspace-id)
+  "Ingest workspace WORKSPACE-ID into the content directory.
+Moves the workspace files from their current location into
+`plant-workspace-content-dir' and updates the store record.
+When called interactively, prompts for a registered workspace."
+  (interactive
+   (list (plant-workspace--read-registered-id "Ingest workspace: ")))
   (let* ((content-dir (plant--require-content-dir))
          (ws (plant-store-workspace-get workspace-id))
          (_ (unless ws (user-error "Workspace not found: %s" workspace-id)))
@@ -212,7 +217,7 @@ When called interactively, prompts for a registered workspace."
                        :created (plist-get ws :created)
                        :metadata (plist-get ws :metadata))))
     (when (file-exists-p dest-path)
-      (user-error "Cannot unregister: directory already exists in content dir: %s" dest-path))
+      (user-error "Cannot ingest: directory already exists in content dir: %s" dest-path))
     (unless (file-directory-p content-dir)
       (make-directory content-dir t))
     ;; Update store first so a crash after copy leaves a recoverable state
@@ -225,7 +230,48 @@ When called interactively, prompts for a registered workspace."
        ;; Rollback store to original state
        (plant-store-workspace-save ws)
        (signal (car err) (cdr err))))
-    (message "Workspace '%s' unregistered, moved to %s" (plist-get ws :name) dest-path)))
+    (message "Ingested '%s' into %s" (plist-get ws :name) dest-path)))
+
+;;;###autoload
+(defun plant-workspace-adopt (directory &optional name)
+  "Adopt DIRECTORY as a plant workspace without moving it.
+The directory is tracked in the store as a registered workspace.
+NAME defaults to the directory basename."
+  (interactive
+   (let* ((dir (read-directory-name "Directory to adopt: "))
+          (default-name (file-name-nondirectory
+                         (directory-file-name dir)))
+          (name (read-string (format "Workspace name (default %s): "
+                                     default-name)
+                             nil nil default-name)))
+     (list dir name)))
+  (let* ((abs-dir (directory-file-name (expand-file-name directory)))
+         (ws-name (or name (file-name-nondirectory abs-dir)))
+         (slug (plant-workspace--slug ws-name))
+         (parent (file-name-directory abs-dir)))
+    (unless (file-directory-p abs-dir)
+      (user-error "Directory does not exist: %s" abs-dir))
+    (when (plant-store-workspace-get slug)
+      (user-error "Workspace with id '%s' already exists" slug))
+    (plant-store-workspace-save
+     (list :id slug
+           :name ws-name
+           :path abs-dir
+           :registered-to parent
+           :format nil
+           :created (format-time-string "%Y-%m-%d")
+           :metadata ()))
+    (message "Adopted '%s' as plant workspace" ws-name)))
+
+;;;###autoload
+(defun plant-workspace-new-file (name)
+  "Create a new file named NAME in the current workspace and open it.
+The workspace is determined from `plant-workspace-dir' and the project root."
+  (interactive "sNew file name: ")
+  (let* ((ws (or (plant-workspace--current)
+                 (user-error "No active plant workspace in this buffer")))
+         (ws-path (plist-get ws :path)))
+    (find-file (plant-format-create-file name ws-path))))
 
 (defun plant-workspace--do-spin-out (ws subdir new-name)
   "Move SUBDIR from workspace WS into a new workspace named NEW-NAME.
@@ -271,6 +317,23 @@ When called interactively, prompts for the subdirectory and new name."
     (plant-workspace--do-spin-out ws subdir new-name)))
 
 ;;;; Internal helpers
+
+(defun plant-workspace--read-registered-id (prompt)
+  "Prompt for a registered workspace and return its id.
+PROMPT is the string shown to the user."
+  (let* ((workspaces (cl-remove-if-not
+                      (lambda (ws) (plist-get ws :registered-to))
+                      (plant-store-workspace-list)))
+         (_ (unless workspaces
+              (user-error "No registered workspaces")))
+         (candidates (mapcar (lambda (ws)
+                               (cons (format "%s [at %s]"
+                                             (plist-get ws :name)
+                                             (plist-get ws :registered-to))
+                                     (plist-get ws :id)))
+                             workspaces))
+         (choice (completing-read prompt candidates nil t)))
+    (cdr (assoc choice candidates #'equal))))
 
 (defun plant-workspace--read-project-ws-dir (project-dir)
   "Read `plant-workspace-dir' from PROJECT-DIR's dir-locals.
