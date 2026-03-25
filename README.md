@@ -39,7 +39,16 @@ Add plant to your load path (e.g., clone to `~/.doom.d/local/plant/`) and config
 
 ;; config.el
 (after! plant
-  (setq plant-workspace-content-dir "~/plant/"))
+  ;; Required: Where to store plant content
+  (setq plant-workspace-content-dir "~/plant/")
+  ;; Required: Subdir to store plant content in registered workspaces
+  (setq plant-workspace-dir "plans/")
+  ;; Optional: Where plant stores its internal metadata (default: <user-emacs-directory>/plant/)
+  ;;; You probably don't want to set this at all
+  (setq plant-store-directory (expand-file-name "plant" user-emacs-directory))
+  ;; Optional: Default document format: "org" or "markdown" (default: "org")
+  (setq plant-format-default "org"))
+  
 ```
 
 Optional keybindings under the plant-mode keymap:
@@ -54,6 +63,25 @@ Optional keybindings under the plant-mode keymap:
   (define-key plant-mode-map (kbd "C-c p f") #'plant-workspace-find-file)
   (define-key plant-mode-map (kbd "C-c p l") #'plant-workspace-list))
 ```
+
+or if you prefer something like...
+
+``` elisp
+(map! :leader
+      (:prefix-map ("a" . "plant")
+       :desc "plant status"            "P" #'plant-status
+
+       (:prefix ("p" . "plant")
+        :desc "find file"         "f" #'plant-workspace-find-file
+        :desc "workspace list"    "p" #'plant-workspace-list
+
+        (:prefix ("n" . "notes")
+         :desc "set target"       "t" #'plant-note-target-set-dwim
+         :desc "new target"       "n" #'plant-note-target-new-dwim
+         :desc "crossref"         "c" #'plant-note-crossref
+         :desc "crossref source"  "C" #'plant-note-crossref-source))))
+```
+
 
 ## Required Configuration
 
@@ -97,7 +125,7 @@ Open the plant dashboard with `M-x plant-status`. This shows all workspaces with
 
 ## Workspaces
 
-Workspaces are the unit of organization in plant. Each workspace is a directory containing one or more spec documents.
+Workspaces are the unit of organization in plant. Each workspace is a directory containing one or more documents.
 
 ### Commands
 
@@ -222,6 +250,7 @@ To override a single handler of an existing backend:
 ## Minor Mode (`plant-mode`)
 
 `plant-mode` is a minor mode that auto-activates in buffers under a directory with a `.plant.el` ancestor. It provides an empty keymap (`plant-mode-map`) for user-defined bindings.
+
 
 ### Example keybindings
 
