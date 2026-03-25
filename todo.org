@@ -62,3 +62,4 @@
     - this becomes the default way of working, files with no extension follow the workspace default keyword backend
     - if on file creation the file is given an extension and the extension matches a registered backend, use that one!
    - all of the notes methods dispatch based on the extension of the active notes file/buffer, fallback to workspace default
+* TODO links for crossref source are relative to file path not relative to file relative to plant file, which it should be

@@ -114,17 +114,15 @@ Prompts with `completing-read' and opens the selected workspace directory."
 ;;;###autoload
 (defun plant-workspace-find-file ()
   "Find a file within the current plant workspace.
-Uses .plant.el to determine the workspace, then delegates to
-projectile or built-in file finding."
+Uses .plant.el to determine the workspace directory, then opens
+`find-file' starting there."
   (interactive)
-  (let ((abs-dir (or (plant-workspace--resolve-dir)
-                     (user-error "No plant workspace active in this buffer"))))
+  (let* ((abs-dir (or (plant-workspace--resolve-dir)
+                      (user-error "No plant workspace active in this buffer")))
+         (default-directory (file-name-as-directory abs-dir)))
     (unless (file-directory-p abs-dir)
       (user-error "Workspace directory does not exist: %s" abs-dir))
-    (if (fboundp 'projectile-find-file-in-directory)
-        (projectile-find-file-in-directory abs-dir)
-      (let ((default-directory abs-dir))
-        (call-interactively #'find-file)))))
+    (call-interactively #'find-file)))
 
 ;;;###autoload
 (defun plant-workspace-register (workspace-id project-dir &optional ws-rel-dir)
