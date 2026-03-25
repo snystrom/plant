@@ -115,14 +115,14 @@ Workspaces are the unit of organization in plant. Each workspace is a directory 
 
 ### Registration
 
-Registration moves a workspace from `plant-workspace-content-dir` into a project. The project must have `plant-workspace-dir` configured in `.dir-locals.el`:
+Registration moves a workspace from `plant-workspace-content-dir` into a project. You must configure `plant-workspace-dir` globally (or pass the path interactively):
 
 ```elisp
-;; In your project's .dir-locals.el
-((nil . ((plant-workspace-dir . "specs/"))))
+;; In your Emacs config — default relative path for registered workspaces
+(setq plant-workspace-dir "specs/")
 ```
 
-Plant reads this value to determine where to place the workspace within the project. After registration, plant tracks the new location in its store.
+Plant moves the workspace into that subdirectory of the target project, writes a `.plant.el` marker for workspace discovery, and updates the store.
 
 ### Adopting existing directories
 
@@ -139,7 +139,7 @@ In the dashboard (`?` → `u`), a sub-menu offers both options.
 
 ### Agentsmith Compatibility
 
-When an agentsmith workspace sets `plant-workspace-dir` in its `.dir-locals.el`, child repositories (worktrees) inherit the variable via Emacs' dir-locals cascading. No agentsmith-specific code is needed. A child repo can override with its own `.dir-locals.el`.
+When an agentsmith workspace has a `.plant.el` at its root, child repositories (worktrees) discover the workspace via `locate-dominating-file` walking up the directory tree. No agentsmith-specific code is needed.
 
 ## Notes (Structured Annotations)
 
@@ -225,10 +225,7 @@ To override a single handler of an existing backend:
 
 ## Minor Mode (`plant-mode`)
 
-`plant-mode` is a minor mode that auto-activates in buffers where `plant-workspace-dir` is set (via `.dir-locals.el`). It provides:
-
-- A modeline indicator: `Plant:workspace-name`
-- An empty keymap (`plant-mode-map`) for user-defined bindings
+`plant-mode` is a minor mode that auto-activates in buffers under a directory with a `.plant.el` ancestor. It provides an empty keymap (`plant-mode-map`) for user-defined bindings.
 
 ### Example keybindings
 
@@ -247,7 +244,7 @@ To override a single handler of an existing backend:
 | Variable | Scope | Default | Description |
 |---|---|---|---|
 | `plant-workspace-content-dir` | Global | `nil` (required) | Root directory for unregistered workspaces |
-| `plant-workspace-dir` | Dir-local | `nil` | Active workspace path relative to project |
+| `plant-workspace-dir` | Global | `nil` (required) | Default relative path for workspace registration |
 | `plant-format-default` | Global | `"org"` | Default document format |
 | `plant-format` | Dir-local | `nil` | Per-project format override |
 | `plant-store-directory` | Global | `<user-emacs-directory>/plant/` | Metadata storage location |

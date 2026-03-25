@@ -117,19 +117,27 @@ Users can register additional keywords via `plant-note-keyword-register'."
 
 ;;;; .plant.el config discovery
 
+(defvar-local plant--config-cache 'unset
+  "Buffer-local cache for `plant--find-config'.
+Value is \\='unset (not yet computed), nil (no config found),
+or (DIR . PLIST) from the nearest .plant.el.")
+
 (defun plant--find-config ()
   "Find the nearest .plant.el by walking up from `default-directory'.
 Returns (DIR . PLIST) where DIR is the directory containing .plant.el,
-or nil if not found."
-  (when-let* ((dir (locate-dominating-file default-directory ".plant.el")))
-    (let ((file (expand-file-name ".plant.el" dir)))
-      (condition-case nil
-          (cons (file-name-as-directory dir)
-                (with-temp-buffer
-                  (insert-file-contents file)
-                  (goto-char (point-min))
-                  (read (current-buffer))))
-        (error nil)))))
+or nil if not found.  Result is cached buffer-locally."
+  (when (eq plant--config-cache 'unset)
+    (setq plant--config-cache
+          (when-let* ((dir (locate-dominating-file default-directory ".plant.el")))
+            (let ((file (expand-file-name ".plant.el" dir)))
+              (condition-case nil
+                  (cons (file-name-as-directory dir)
+                        (with-temp-buffer
+                          (insert-file-contents file)
+                          (goto-char (point-min))
+                          (read (current-buffer))))
+                (error nil))))))
+  plant--config-cache)
 
 (defun plant--write-config (dir plist)
   "Write PLIST to .plant.el in DIR."
@@ -165,26 +173,13 @@ Example configuration:
   (define-key plant-mode-map (kbd \"C-c p f\") #\\='plant-workspace-find-file)
   (define-key plant-mode-map (kbd \"C-c p l\") #\\='plant-workspace-list)")
 
-(defun plant-mode--lighter ()
-  "Compute the modeline lighter for `plant-mode'.
-Returns a string like \" Plant:workspace-name\" or \" Plant\" if
-the workspace name cannot be determined."
-  (let* ((ws-dir (plant-workspace--resolve-dir))
-         (name (when ws-dir
-                 (file-name-nondirectory (directory-file-name ws-dir)))))
-    (if (and name (not (string-empty-p name)))
-        (format " Plant:%s" name)
-      " Plant")))
-
 ;;;###autoload
 (define-minor-mode plant-mode
   "Minor mode for buffers in a plant workspace.
-Provides a keymap (empty by default, user-configured) and a
-modeline indicator showing the active workspace name.
+Provides a keymap (empty by default, user-configured).
 
 This mode auto-activates in buffers under a directory with a
 .plant.el ancestor."
-  :lighter (:eval (plant-mode--lighter))
   :keymap plant-mode-map)
 
 (defun plant-mode--maybe-activate ()

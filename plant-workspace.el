@@ -147,7 +147,10 @@ When called interactively, prompts for workspace, project, and relative path."
           (choice (completing-read "Register workspace: " candidates nil t))
           (ws-id (cdr (assoc choice candidates #'equal)))
           (project (read-directory-name "Target project: "))
-          (default-rel (or plant-workspace-dir "specs/"))
+          (default-rel (or plant-workspace-dir
+                          (user-error
+                           "plant-workspace-dir is not set.  Configure it first, e.g.:
+  (setq plant-workspace-dir \"specs/\")")))
           (rel-dir (read-string
                     (format "Workspace path in project (default %s): " default-rel)
                     nil nil default-rel)))
@@ -155,7 +158,9 @@ When called interactively, prompts for workspace, project, and relative path."
   (let* ((ws (plant-store-workspace-get workspace-id))
          (_ (unless ws (user-error "Workspace not found: %s" workspace-id)))
          (src-path (plist-get ws :path))
-         (dest-rel (or ws-rel-dir plant-workspace-dir "specs/"))
+         (dest-rel (or ws-rel-dir plant-workspace-dir
+                      (user-error
+                       "No workspace path specified and plant-workspace-dir is not set")))
          (dest-path (directory-file-name (expand-file-name dest-rel project-dir)))
          (expanded-project-dir (expand-file-name project-dir))
          (new-ws (list :id (plist-get ws :id)

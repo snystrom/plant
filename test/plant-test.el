@@ -36,27 +36,6 @@
 
 ;;;; Minor mode tests
 
-(ert-deftest plant-test-mode-lighter-with-workspace ()
-  "Lighter should show workspace name when .plant.el exists."
-  (plant-test-with-env
-    (let* ((ws-dir (expand-file-name "specs" plant-workspace-content-dir)))
-      (make-directory ws-dir t)
-      (plant--write-config plant-workspace-content-dir
-                           '(:workspace-dir "specs"))
-      (let ((test-file (expand-file-name "test.org" ws-dir)))
-        (with-temp-file test-file (insert "test"))
-        (let ((buf (find-file-noselect test-file)))
-          (unwind-protect
-              (with-current-buffer buf
-                (should (equal " Plant:specs" (plant-mode--lighter))))
-            (kill-buffer buf)))))))
-
-(ert-deftest plant-test-mode-lighter-without-workspace ()
-  "Lighter should show just Plant when no .plant.el exists."
-  (let ((default-directory temporary-file-directory))
-    (with-temp-buffer
-      (should (equal " Plant" (plant-mode--lighter))))))
-
 (ert-deftest plant-test-mode-activates-with-plant-el ()
   "plant-mode should activate when .plant.el ancestor exists."
   (plant-test-with-env

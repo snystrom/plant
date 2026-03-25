@@ -23,6 +23,33 @@
   - Check if magit's transients have the same issue in this Doom config
   - Consider binding =[escape]= on the transient prefix keymap if scoped fix needed
 
+* TODO Split plant-buffer and plant-transient into a separate plant-dashboard package
+  =plant-buffer.el= (magit-section dashboard) and =plant-transient.el= (transient
+  dispatch menus) should be extracted into their own =plant-dashboard= package.
+
+  Why:
+  - Core =plant= should not depend on =magit-section= or =transient=. These are
+    heavy dependencies that every plant user currently pays for even if they never
+    use the dashboard.
+  - =Package-Requires= in =plant.el= currently lists =magit-section= and
+    =transient= as hard deps. The =condition-case= soft-loading is a workaround,
+    not a solution — the package manager still pulls them in.
+  - This resolves the batch testing problem (see first TODO). Core plant tests
+    run in bare =emacs --batch= without needing =magit-section= or =transient=.
+    The dashboard package has its own test suite that runs in a full Emacs
+    environment.
+
+  Plan:
+  - Create a =plant-dashboard= package (separate repo or subdirectory)
+  - Move =plant-buffer.el=, =plant-transient.el=, =test/plant-buffer-test.el=
+    into it
+  - =plant-dashboard= declares =(plant magit-section transient)= in its
+    =Package-Requires=
+  - Move =plant-status= command from =plant.el= to the dashboard package
+  - Remove the =condition-case= soft-loading block from =plant.el=
+  - Remove =magit-section= and =transient= from plant's =Package-Requires=
+  - Core =plant= has zero knowledge of the dashboard — dependency flows one way
+
 * TODO Format picker/selector rework
   =plant-format-default= should pull from a list of registered backends so users
   get completion candidates. Users who define custom backends (e.g., an
