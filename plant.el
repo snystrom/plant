@@ -4,7 +4,7 @@
 
 ;; Author: Spencer Nystrom
 ;; Version: 0.1.0
-;; Package-Requires: ((emacs "28.1") (projectile "2.0"))
+;; Package-Requires: ((emacs "28.1") (projectile "2.0") (magit-section "4.0.0") (transient "0.5.0"))
 ;; Keywords: tools, docs
 ;; URL: https://github.com/snystrom/plant
 
@@ -174,5 +174,29 @@ is set via dir-locals."
 (require 'plant-format-markdown)
 (require 'plant-workspace)
 (require 'plant-note)
+;; Buffer and transient modules require magit-section and transient.
+;; Soft-load so the core subsystems work even if these deps aren't installed
+;; (e.g., in batch test environments without package-initialize).
+(condition-case nil
+    (progn
+      (require 'plant-buffer)
+      (require 'plant-transient))
+  (file-missing nil))
+
+;;;###autoload
+(defun plant-status ()
+  "Open the Plant status buffer.
+Creates the buffer if it doesn't exist, loads all workspaces,
+and displays the dashboard.
+Requires `magit-section' and `transient' packages."
+  (interactive)
+  (unless (featurep 'plant-buffer)
+    (require 'plant-buffer))
+  (let ((buf (get-buffer-create plant-buffer-name)))
+    (with-current-buffer buf
+      (unless (derived-mode-p 'plant-buffer-mode)
+        (plant-buffer-mode))
+      (plant-buffer-refresh))
+    (pop-to-buffer-same-window buf)))
 
 ;;; plant.el ends here

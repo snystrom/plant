@@ -74,6 +74,26 @@ Optional keybindings under the plant-mode keymap:
 (setq plant-format-default "org")
 ```
 
+## Dashboard
+
+Open the plant dashboard with `M-x plant-status`. This shows all workspaces with collapsible file listings, powered by `magit-section`.
+
+### Keybindings
+
+| Key | Context | Description |
+|---|---|---|
+| `g` | Anywhere | Refresh buffer |
+| `c` | Anywhere | Create new workspace |
+| `q` | Anywhere | Close buffer |
+| `?` | Anywhere | Show dispatch menu |
+| `RET` | On workspace | Open workspace in dired |
+| `RET` | On file | Open file |
+| `d` | On workspace | Delete workspace |
+| `r` | On workspace | Register workspace to a project |
+| `u` | On workspace | Unregister workspace |
+| `TAB` | On section | Toggle section collapse |
+| `n` / `p` | Anywhere | Move between sections |
+
 ## Workspaces
 
 Workspaces are the unit of organization in plant. Each workspace is a directory containing one or more spec documents.

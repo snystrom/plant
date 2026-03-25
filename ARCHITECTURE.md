@@ -228,6 +228,28 @@ A minor mode that activates in buffers visiting files inside a plant workspace.
 - Its own file browser — delegates to projectile
 - Its own major mode — documents are edited in their native major mode (org-mode, markdown-mode, etc.)
 
+### 7. Buffer / Dashboard (`plant-buffer-*`)
+
+A `magit-section`-derived major mode that provides a visual dashboard of all plant workspaces. Entry point: `plant-status`.
+
+**Section hierarchy:**
+```
+plant-root-section
+  └─ plant-workspace-section (value = workspace plist)
+       └─ plant-file-section (value = (ws-plist . file-path))
+```
+
+**Provides:**
+- Collapsible workspace sections with file listings (via `magit-section`)
+- Per-section keymaps: workspace sections support `RET` (dired), `d` (delete), `r` (register), `u` (unregister); file sections support `RET` (open)
+- Mode-level keys: `g` (refresh), `c` (create), `q` (quit), `?` (transient dispatch)
+- Transient dispatch menu via `plant-dispatch` (defined in `plant-transient.el`)
+- Refresh cycle: load workspace data from store → erase buffer → render sections → restore point
+
+**Depends on:** Store (workspace data), Workspace (create/register/unregister commands).
+
+**External dependencies:** `magit-section`, `transient`.
+
 ## Subsystem Dependencies
 
 ```
@@ -239,21 +261,25 @@ A minor mode that activates in buffers visiting files inside a plant workspace.
          │           │           │
    ┌─────▼──┐  ┌────▼────┐  ┌──▼──────────┐
    │Workspace│  │  Note   │  │  Connector  │
-   └─────────┘  └────┬────┘  │  (future)   │
-                     │       └─────────────┘
-               ┌─────▼──┐
-               │ Format  │
-               └─────────┘
+   └────┬────┘  └────┬────┘  │  (future)   │
+        │            │       └─────────────┘
+        │      ┌─────▼──┐
+        │      │ Format  │
+        │      └─────────┘
+   ┌────▼────┐
+   │ Buffer  │ (magit-section, transient)
+   └─────────┘
 ```
 
 - **Store** has no dependencies on other plant subsystems.
 - **Format** has no dependencies on other plant subsystems.
 - **Workspace** depends on Store (tracking) and Format (file creation).
 - **Note** depends on Format (rendering). Optionally aware of Workspace (for defaults) but does not require it.
+- **Buffer** depends on Store (workspace data) and Workspace (lifecycle commands). Uses `magit-section` and `transient` (external).
 - **Connector** (future) depends on Store (metadata tracking).
 - **Minor mode** depends on Workspace (activation context) and Note (keybindings).
 
-No subsystem depends on external packages beyond Emacs built-ins and projectile.
+External package dependencies: projectile, magit-section, transient.
 
 ## Configuration Summary
 

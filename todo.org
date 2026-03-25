@@ -1,0 +1,19 @@
+#+TITLE: plant TODO
+
+* TODO Resolve batch test runner for magit-section/transient deps
+  magit-section and transient are installed in Doom/user Emacs but not available
+  in bare =emacs --batch=. Tests for plant-buffer.el cannot run in CI or from
+  the shell without fixing this.
+
+  Options:
+  - Use Doom's emacs runner (=doom exec= or =~/.emacs.d/bin/doom run=) which
+    loads Doom's package paths
+  - Add explicit =-L= flags pointing to the elpa/straight package directories
+  - Set up a test harness that calls =package-initialize= before loading tests
+  - Use Cask or similar for test-only dependency management
+
+* TODO Format picker/selector rework
+  =plant-format-default= should pull from a list of registered backends so users
+  get completion candidates. Users who define custom backends (e.g., an
+  alternative org backend) can select via the picker. =setq= still works for
+  setting defaults directly.
